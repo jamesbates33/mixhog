@@ -1,0 +1,22 @@
+Options -Indexes
+DirectoryIndex index.php index.html
+
+# Block dotfiles and stray backups
+<FilesMatch "(^\.|\.(bak|sql|sample|log|ini)$)">
+  Require all denied
+</FilesMatch>
+
+# If you had to upload the private folder inside the web root, keep it locked.
+RedirectMatch 403 ^/private(/|$)
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "same-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType audio/mpeg .mp3
+  AddType application/javascript .js
+  AddType font/woff2 .woff2
+</IfModule>

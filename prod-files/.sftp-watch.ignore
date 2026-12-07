@@ -1,0 +1,81 @@
+# sftp-watch ignore patterns for this project.
+#
+# One gitignore-style glob per line; # starts a comment.
+#   name      matches that file or directory anywhere in the project
+#   name/     matches that directory and everything inside it
+#   dir/name  matches that path relative to the project root
+#   * and ?   are wildcards and do not match across /
+#
+# Patterns are anchored to the project root, so they can never match
+# something in the path above it. .sftp-watch.json, .sftp-watch.log and
+# this file are always skipped. Restart the watch after editing.
+#
+# This folder is the web root of the LIVE jambi.co.uk site (Jambi - Bedrock
+# album player). Every save here is uploaded straight to production.
+#
+# NOTE: .htaccess files are NOT ignored on purpose. The site depends on them
+# to block /private and to stop anything in /uploads from executing.
+
+# version control
+.git/
+.gitignore
+.gitattributes
+.github/
+
+# editor and OS cruft
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.tmp.*
+# temp files editors and tools write before renaming over the real file:
+# app.js.tmp.1234.abcd (atomic saves) and sedAbC123 (sed -i)
+*.tmp.*
+sed??????
+*.bak
+*.orig
+*.rej
+
+# agent and tool config
+.claude/
+.cursor/
+
+# notes and docs - not part of the site
+*.md
+
+# credentials and local environment
+.env
+.env.*
+
+# Files the SERVER writes and owns. Local copies are empty or absent; uploading
+# or deleting them here would overwrite or wipe live data:
+#   uploads/tracks/        the album MP3s uploaded through the admin page
+#   private/refs/          admin reference tracks
+#   private/passcode.hash  the admin passcode hash written by api/setup.php
+#   private/files/         every account's audio (phase 3 private storage)
+#   private/tmp/           chunked uploads in progress
+uploads/tracks/
+uploads/cover/
+private/refs/
+private/files/
+private/tmp/
+private/passcode.hash
+
+# logs
+*.log
+
+# archives and database dumps - never belong in a public web root
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+*.sql
+*.sql.gz
+*.dump
+
+node_modules/

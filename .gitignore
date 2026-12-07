@@ -1,0 +1,40 @@
+# --- secrets / server-owned data (never commit) ---
+prod-files/private/config.php
+prod-files/private/passcode.hash
+prod-files/private/refs/*
+!prod-files/private/refs/.gitkeep
+prod-files/uploads/tracks/*
+!prod-files/uploads/tracks/.gitkeep
+
+# sftp-watch credentials and log
+.sftp-watch.json
+.sftp-watch.log
+
+# environment
+.env
+.env.*
+
+# editor / OS cruft
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+*.bak
+*.log
+
+# tooling
+node_modules/
+.claude/settings.local.json
+
+# plugin installer builds (served from the site, not kept in git)
+prod-files/downloads/*.exe
+
+# database backups (live data, never commit)
+backups/
+
+# private notes (kept locally, not published)
+CLAUDE.md
+PLAN.md

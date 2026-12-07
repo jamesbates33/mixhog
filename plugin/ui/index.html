@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MixHog</title>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="plugin.css">
+</head>
+<body class="admin-mode plugin">
+<div class="toast" id="toast"></div>
+
+<header class="pbar">
+  <div class="brand"><svg aria-hidden="true" viewBox="90 231 1079 784"><defs><linearGradient id="mh-teal" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#43dfca"/><stop offset="1" stop-color="#22bfab"/></linearGradient><linearGradient id="mh-amber" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fcca3c"/><stop offset="1" stop-color="#f6b21a"/></linearGradient></defs><g transform="translate(0.000000,1254.000000) scale(0.100000,-0.100000)" fill="url(#mh-teal)"><path d="M4623 9290 c-186 -34 -303 -149 -303 -299 0 -25 20 -152 44 -281 66
+-349 83 -427 300 -1395 190 -849 206 -920 331 -1455 72 -306 102 -439 225
+-981 58 -255 77 -307 133 -354 80 -69 169 -79 312 -34 87 27 137 66 171 135
+36 75 36 132 -4 339 -17 88 -92 477 -167 865 -75 388 -144 750 -155 805 -29
+149 -189 988 -269 1410 -39 204 -97 518 -130 699 -65 357 -81 408 -148 467
+-83 72 -211 102 -340 79z M6611 9290 c-63 -14 -141 -61 -178 -108 -55 -72 -60
+-123 -34 -350 60 -521 143 -1127 257 -1877 30 -198 68 -452 85 -565 16 -113
+38 -257 49 -320 10 -63 28 -182 40 -265 27 -195 42 -246 85 -289 89 -89 140
+-61 327 177 158 202 172 225 189 306 13 64 21 -7 -106 1016 -46 374 -105 849
+-130 1055 -25 206 -52 429 -60 495 -8 66 -24 201 -35 300 -24 212 -38 258 -91
+319 -81 92 -250 137 -398 106z M7670 8680 c-120 -25 -195 -91 -227 -199 -18
+-64 -27 21 127 -1218 68 -546 104 -804 116 -828 48 -102 141 -119 249 -45 22
+15 85 53 140 85 141 80 164 100 193 164 31 67 34 23 -77 1071 -77 722 -85 776
+-127 840 -69 103 -243 161 -394 130z M3672 8595 c-181 -41 -297 -176 -279
+-324 13 -100 407 -1495 547 -1936 70 -219 247 -843 486 -1715 39 -140 66 -193
+124 -243 102 -87 307 -71 410 32 70 71 84 139 54 268 -43 190 -242 1004 -369
+1513 -142 569 -351 1431 -460 1895 -74 317 -86 353 -141 414 -86 96 -221 131
+-372 96z M8647 8070 c-98 -25 -165 -86 -193 -175 -15 -47 -14 -76 25 -535 52
+-615 47 -574 67 -616 35 -73 66 -86 250 -101 157 -14 167 -14 201 4 62 32 78
+78 75 208 -11 502 -34 994 -48 1037 -19 59 -81 130 -138 157 -50 25 -179 36
+-239 21z M2904 7780 c-218 -33 -341 -161 -320 -334 3 -28 31 -121 62 -206 30
+-85 71 -199 90 -252 31 -90 108 -298 384 -1038 56 -151 155 -414 220 -585 151
+-396 299 -794 341 -914 58 -166 129 -227 266 -225 104 1 159 20 210 70 55 56
+79 129 63 200 -13 57 -222 741 -370 1209 -56 176 -164 525 -241 775 -378 1229
+-352 1154 -430 1224 -74 67 -166 93 -275 76z M9432 7404 c-121 -60 -132 -99
+-132 -484 0 -388 0 -390 147 -492 227 -159 232 -162 286 -137 56 25 50 -13
+102 691 19 248 13 290 -46 362 -73 88 -244 116 -357 60z M6010 6969 c-119 -23
+-195 -90 -227 -198 -19 -65 -16 -84 118 -801 44 -234 106 -567 139 -741 32
+-174 65 -331 73 -350 40 -97 122 -142 205 -115 106 36 269 173 315 265 45 92
+42 127 -89 951 -132 837 -132 834 -202 912 -72 80 -185 106 -332 77z M2112
+6865 c-140 -45 -214 -115 -242 -226 -20 -79 3 -137 231 -587 867 -1709 923
+-1817 961 -1854 140 -136 418 -43 418 139 0 69 -270 753 -745 1883 -75 179
+-155 370 -178 425 -90 217 -235 289 -445 220z M1572 5906 c-117 -44 -177 -99
+-208 -190 -31 -90 -9 -159 98 -306 167 -232 417 -592 645 -932 298 -444 313
+-458 454 -445 158 14 240 124 191 254 -33 88 -421 807 -700 1298 -46 83 -95
+168 -108 191 -76 135 -221 186 -372 130z M1373 4891 c-128 -44 -191 -145 -159
+-254 21 -68 468 -665 533 -711 131 -91 333 -1 333 150 0 56 -15 83 -183 343
+-265 412 -282 434 -352 467 -59 28 -102 30 -172 5z"/></g><g transform="translate(0.000000,1254.000000) scale(0.100000,-0.100000)" fill="url(#mh-amber)"><path d="M5553 9916 c-155 -49 -220 -158 -210 -350 29 -520 90 -983 241 -1813
+81 -446 87 -466 160 -530 124 -109 397 -77 495 58 49 67 54 114 31 322 -36
+337 -110 990 -135 1187 -42 338 -56 474 -75 745 -13 189 -28 234 -94 301 -73
+72 -136 94 -269 93 -56 0 -121 -6 -144 -13z"/></g><g transform="translate(0.000000,1254.000000) scale(0.100000,-0.100000)" fill="#f7dfc2"><path d="M8578 6435 c-217 -35 -450 -147 -669 -321 -167 -133 -335 -314 -634
+-684 -781 -966 -1096 -1114 -2835 -1329 -179 -22 -527 -65 -775 -96 -837 -103
+-1087 -158 -1169 -255 -99 -118 116 -220 592 -280 192 -25 198 -29 145 -104
+-65 -92 -140 -180 -213 -248 -152 -144 -161 -291 -21 -383 56 -37 122 -45 390
+-45 553 0 633 40 736 365 97 304 172 336 890 377 523 30 1688 14 2015 -28 331
+-42 489 -156 570 -409 50 -158 139 -243 296 -282 106 -26 708 -26 776 0 91 35
+148 125 135 216 -9 71 -38 108 -263 336 -167 170 -224 234 -222 249 3 23 -9
+20 278 71 1023 182 1852 558 2395 1086 102 100 144 133 196 158 174 82 257
+288 180 446 -100 203 -354 250 -531 99 -52 -44 -55 -45 -104 -39 -302 38 -520
+159 -881 487 -405 368 -568 484 -785 562 -161 58 -338 76 -492 51z"/></g><circle cx="1106.6" cy="739.9" r="38.0" fill="#262b2d"/><circle cx="904.5" cy="727.4" r="32.3" fill="#0b1214"/></svg><b>MixHog</b></div>
+  <div class="seg" id="ab-switch" title="What you hear (and what the meters measure). Captures always record your mix.">
+    <button data-v="mix" class="on">A · Mix</button><button data-v="ref" disabled>B · Ref</button>
+  </div>
+  <div class="seg" id="listen-mode" title="Changes what you hear, not what the meters measure">
+    <button data-v="0" class="on">Stereo</button><button data-v="1">Mono</button><button data-v="2">Side</button>
+  </div>
+  <div class="cap" id="cap-bar">
+    <span class="dot" id="cap-dot"></span><span id="cap-text">Capture off</span>
+    <button class="btn small primary" id="cap-main">Arm capture</button>
+  </div>
+</header>
+
+<main class="pwrap">
+  <section class="card player">
+    <div class="now"><div class="now-title" id="now-title">Live</div><div class="now-meta" id="now-meta"></div>
+      <label class="target-pick" title="What the analyser, low-end dials and report compare against">Target
+        <select class="text-in" id="target"></select></label></div>
+    <div class="eq-wrap"><canvas class="eq" id="eq"></canvas></div>
+    <div class="solo-row" title="Hear one frequency band only. The meters keep measuring the full signal."><span class="ctl-label">Solo band</span>
+      <div class="seg" id="solo-band"><button data-v="" class="on">Off</button></div></div>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="live" class="on">Meters</button>
+    <button data-tab="report">Report</button>
+    <button data-tab="ref">Reference</button>
+    <button data-tab="overlap" id="tab-overlap">Overlap</button>
+    <button data-tab="album">Album</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+
+  <!-- Meters -->
+  <div data-panel="live">
+    <div class="meters">
+      <div class="card panel">
+        <h3>Loudness <span class="h-right"><button class="btn small" id="meter-reset">Reset</button></span></h3>
+        <div class="lufs-grid">
+          <div class="readout big"><div class="k">Short-term</div><div class="v" id="m-short">–</div></div>
+          <div class="readout big"><div class="k">Integrated</div><div class="v" id="m-int">–</div></div>
+          <div class="readout"><div class="k">Momentary</div><div class="v" id="m-mom">–</div></div>
+          <div class="readout"><div class="k">True peak</div><div class="v" id="m-tp">–</div></div>
+        </div>
+        <canvas class="meter" id="lufs-hist" style="height:90px;margin-top:10px"></canvas>
+        <p class="hint">Integrated counts only while your DAW is playing. Reset before playing from the top.</p>
+      </div>
+      <div class="card panel">
+        <h3>Stereo</h3>
+        <canvas class="meter scope" id="scope"></canvas>
+        <div class="bar-meter" style="margin-top:12px">
+          <div class="top"><span>Phase correlation</span><b id="corr-num">–</b></div>
+          <div class="track-bar"><div class="ok-zone" style="left:50%;right:0"></div><div class="centre"></div><div class="needle" id="corr-needle"></div></div>
+          <div class="scale"><span>−1</span><span>0</span><span>+1</span></div>
+        </div>
+      </div>
+      <div class="card panel">
+        <h3>Low end <small id="lowend-vs">vs target</small></h3>
+        <div class="bar-meter">
+          <div class="top"><span>Sub 20–56 Hz</span><b id="sub-num">–</b></div>
+          <div class="track-bar"><div class="ok-zone" id="sub-ok"></div><div class="centre"></div><div class="needle" id="sub-needle"></div></div>
+          <div class="scale"><span>−12</span><span>0 dB</span><span>+12</span></div>
+        </div>
+        <div class="bar-meter">
+          <div class="top"><span>Bass 56–140 Hz</span><b id="bass-num">–</b></div>
+          <div class="track-bar"><div class="ok-zone" id="bass-ok"></div><div class="centre"></div><div class="needle" id="bass-needle"></div></div>
+          <div class="scale"><span>−12</span><span>0 dB</span><span>+12</span></div>
+        </div>
+        <div class="bar-meter">
+          <div class="top"><span>Low-mid mud 140–450 Hz</span><b id="mud-num">–</b></div>
+          <div class="track-bar"><div class="ok-zone" id="mud-ok"></div><div class="centre"></div><div class="needle" id="mud-needle"></div></div>
+          <div class="scale"><span>−12</span><span>0 dB</span><span>+12</span></div>
+        </div>
+        <div class="bar-meter">
+          <div class="top"><span>Low-end width (side &lt; 120 Hz)</span><b id="width-num">–</b></div>
+          <div class="track-bar"><div class="ok-zone" id="width-ok" style="left:0;width:40%"></div><div class="needle" id="width-needle" style="left:0"></div></div>
+          <div class="scale"><span>−30 dB mono</span><span>0 dB wide</span></div>
+        </div>
+        <p class="hint">Live values average the last ~4 s, so let a section play for a moment.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Report -->
+  <div data-panel="report" hidden>
+    <div class="card panel">
+      <h3>Capture <small>Records your mix as it plays, for the full report. No export needed.</small></h3>
+      <div class="row" style="align-items:center">
+        <button class="btn primary" id="cap-arm">Arm</button>
+        <button class="btn" id="cap-start">Start now</button>
+        <button class="btn" id="cap-stop" disabled>Stop</button>
+        <button class="btn" id="cap-analyse" disabled>Analyse</button>
+        <button class="btn danger" id="cap-clear" disabled>Clear</button>
+        <span class="hint mono" id="cap-status" style="margin:0 0 0 6px"></span>
+      </div>
+      <p class="hint">Arm, then play the song from the start in your DAW. Recording starts with playback and stops when you stop; then press Analyse. It records the mix even while you listen to the reference.</p>
+      <div class="row" id="slot-row" style="align-items:center;margin-top:12px" hidden>
+        <label class="ctl-label" for="slot" style="margin:0">This mix is</label>
+        <select class="text-in" id="slot" style="width:auto;min-width:220px"></select>
+        <span class="hint" style="margin:0">Shows changes since its last saved analysis, and places it in the Album view.</span>
+      </div>
+      <div class="progress" id="an-progress" hidden><i></i></div>
+    </div>
+    <div class="card panel">
+      <h3>Mix report <span class="h-right"><span class="seg" id="report-src"><button data-v="mix" class="on">Mix capture</button><button data-v="ref" disabled>Reference</button></span></span></h3>
+      <div id="report"><p class="hint">No report yet. Capture a playthrough, then press Analyse.</p></div>
+    </div>
+  </div>
+
+  <!-- Reference -->
+  <div data-panel="ref" hidden>
+    <div class="card panel">
+      <h3>Reference track <small>WAV, FLAC, AIFF or MP3</small></h3>
+      <div class="row" style="align-items:center">
+        <button class="btn primary" id="ref-file">Load file…</button>
+        <button class="btn danger" id="ref-clear" hidden>Remove</button>
+        <span class="hint" id="ref-status" style="margin:0">No reference loaded.</span>
+      </div>
+      <div id="ref-linked" style="margin-top:14px" hidden>
+        <div class="ctl-label">From your site</div>
+        <ul class="ref-list" id="ref-list"></ul>
+      </div>
+    </div>
+    <div class="card panel" id="ref-controls" hidden>
+      <h3>Playback</h3>
+      <div class="monitor-grid">
+        <div>
+          <div class="ctl-label">Position</div>
+          <div class="seg" id="ref-mode"><button data-v="sync" class="on">Follow the song</button><button data-v="free">Free</button></div>
+          <p class="hint" id="ref-mode-hint"></p>
+        </div>
+        <div id="ref-offset-box">
+          <div class="ctl-label">Offset (seconds)</div>
+          <input class="text-in mono" id="ref-offset" type="number" step="0.1" value="0" style="max-width:140px">
+          <p class="hint">Reference time = song time + offset.</p>
+        </div>
+        <div>
+          <div class="ctl-label">Loudness</div>
+          <label class="switch"><input type="checkbox" id="loud-match" checked> Match to my mix</label>
+          <p class="hint" id="match-status"></p>
+        </div>
+        <div>
+          <div class="ctl-label">EQ overlay</div>
+          <label class="switch"><input type="checkbox" id="ref-overlay" checked> Show the reference's curve</label>
+          <p class="hint">Dashed purple line on the analyser: the reference's whole-song average.</p>
+        </div>
+      </div>
+      <div id="ref-seek-box" style="margin-top:14px" hidden>
+        <div class="seek-row"><span class="mono" id="ref-cur">0:00</span><input type="range" id="ref-seek" min="0" max="1000" value="0"><span class="mono" id="ref-dur">0:00</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Album -->
+  <!-- Overlap: this track (A) vs the sidechain (B); overlap.js -->
+  <div data-panel="overlap" id="overlap-panel" hidden></div>
+
+  <div data-panel="album" hidden>
+    <div class="card panel">
+      <h3>Album <span class="h-right"><button class="btn small" id="album-refresh">Refresh</button></span></h3>
+      <div id="album-result"><p class="hint">Link the plugin to your site in Settings to compare this mix with the rest of the album.</p></div>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div data-panel="settings" hidden>
+    <div class="card panel">
+      <h3>Analysis</h3>
+      <div class="monitor-grid">
+        <label class="field">
+          <div class="ctl-label">Analyser detail</div>
+          <select class="text-in" id="detail">
+            <option value="3">1/3 octave · 30 points</option>
+            <option value="6">1/6 octave · 60 points</option>
+            <option value="12">1/12 octave · 120 points</option>
+            <option value="24">1/24 octave · 240 points</option>
+          </select>
+        </label>
+        <div>
+          <div class="ctl-label">Target curve</div>
+          <label class="switch"><input type="checkbox" id="show-target" checked> Show on the analyser</label>
+          <p class="hint">Pick the target above the analyser: the genre curve, or a loaded reference.</p>
+        </div>
+      </div>
+      <p class="hint">Same measurement as the website, so a capture here reads the same as the uploaded MP3 there (allowing for the MP3 encode).</p>
+    </div>
+    <div class="card panel" id="source-card" hidden>
+      <h3>Monitor source <small>standalone app</small></h3>
+      <select class="text-in" id="mon-src" style="max-width:520px"></select>
+      <p class="hint" id="mon-src-status"></p>
+      <p class="hint">Pick an output (speakers, headphones, interface) to analyse whatever is playing on it: Spotify, YouTube, anything. On Linux the default is before EasyEffects, so your headphone EQ isn't measured. Reference A/B only works with the audio input.</p>
+    </div>
+    <div class="card panel">
+      <h3>Link to your site <small>optional</small></h3>
+      <p class="hint" id="link-status" style="margin-top:0"></p>
+      <div class="row" id="link-form" style="align-items:center;margin-top:10px">
+        <input class="text-in mono grow" id="link-code" placeholder="Paste the link code (MIXHOG1…)" autocomplete="off" spellcheck="false">
+        <button class="btn primary" id="link-btn">Link</button>
+      </div>
+      <div class="row" id="link-done" style="align-items:center;margin-top:10px" hidden>
+        <button class="btn" id="link-open">Open site</button>
+        <button class="btn danger" id="unlink-btn">Unlink</button>
+      </div>
+      <p class="hint">Make the code on the site: Admin → Settings → Mix bus plugin. It's read-only. The plugin can list your tracks, saved analyses and references, but can't change anything.</p>
+    </div>
+    <p class="hint" id="version" style="text-align:center"></p>
+  </div>
+</main>
+
+<script src="bands.js"></script>
+<script src="report.js"></script>
+<script src="live.js"></script>
+<script src="overlap.js"></script>
+<script src="plugin.js"></script>
+</body>
+</html>

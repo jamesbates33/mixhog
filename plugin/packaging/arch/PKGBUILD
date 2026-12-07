@@ -1,0 +1,48 @@
+# MixHog for Arch Linux, built from this repo: the standalone app and the VST3.
+#   cd plugin/packaging/arch && makepkg -si      # build + install (pacman tracks it)
+#   sudo pacman -R mixhog                        # remove
+# Re-run makepkg -si after pulling changes to upgrade. The VST3 goes in /usr/lib/vst3, which
+# Linux hosts (Reaper, Bitwig, Ardour, Carla) scan by default.
+pkgname=mixhog
+pkgver=1.1.0
+pkgrel=1
+pkgdesc="MixHog: live tonal balance and loudness against genre targets, reference A/B and mix reports"
+arch=('x86_64')
+url="https://mixhog.app"
+license=('AGPL-3.0-only')
+depends=('webkit2gtk-4.1' 'gtk3' 'libpulse' 'alsa-lib' 'freetype2' 'fontconfig' 'curl' 'pipewire')
+makedepends=('cmake' 'ninja' 'git' 'pkgconf')
+options=('!debug')
+# the old name: same plug-in ID, so pacman swaps it out
+conflicts=('jambi-mixbus')
+replaces=('jambi-mixbus')
+
+_repo="$(cd "$startdir/../../.." && pwd)"
+
+pkgver() {
+  sed -n 's/^project(MixHogPlugin VERSION \([0-9.]*\)).*/\1/p' "$_repo/plugin/CMakeLists.txt"
+}
+
+build() {
+  # uses plugin/.deps/JUCE if present, otherwise CMake downloads JUCE
+  cmake -S "$_repo/plugin" -B "$srcdir/build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DJAMBI_FORMATS='VST3;Standalone' \
+    -DJAMBI_SITE_ASSETS="$_repo/prod-files/assets"
+  ninja -C "$srcdir/build" MixHog_Standalone MixHog_VST3
+}
+
+package() {
+  install -Dm755 "$srcdir/build/MixHog_artefacts/Release/Standalone/MixHog" "$pkgdir/usr/lib/$pkgname/$pkgname"
+  # a wrapper, not a symlink: JUCE starts its web view helper by re-running the path the app was
+  # started with, so it must be absolute (a bare "mixhog" from a launcher = white window)
+  install -d "$pkgdir/usr/bin"
+  printf '#!/bin/sh\nexec /usr/lib/%s/%s "$@"\n' "$pkgname" "$pkgname" > "$pkgdir/usr/bin/$pkgname"
+  chmod 755 "$pkgdir/usr/bin/$pkgname"
+  # the whole bundle: Contents/x86_64-linux/*.so + Contents/Resources/moduleinfo.json
+  install -d "$pkgdir/usr/lib/vst3"
+  cp -r "$srcdir/build/MixHog_artefacts/Release/VST3/MixHog.vst3" "$pkgdir/usr/lib/vst3/"
+  chmod -R u=rwX,go=rX "$pkgdir/usr/lib/vst3"
+  install -Dm644 "$startdir/mixhog.desktop" "$pkgdir/usr/share/applications/mixhog.desktop"
+  install -Dm644 "$startdir/mixhog.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/mixhog.svg"
+}

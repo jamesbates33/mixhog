@@ -1,0 +1,64 @@
+/* Plugin window: the site's stylesheet (app.css) plus a few layout tweaks for a fixed window. */
+body.plugin { min-height: 0; font-size: 14px; user-select: none; }
+body.plugin input, body.plugin .mono, body.plugin #report { user-select: text; }
+.pwrap { padding: 12px 14px 32px; max-width: none; }
+.pbar {
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 14px; background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.pbar .brand { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); margin-right: auto; }
+.pbar .brand svg { width: 30px; height: 22px; }
+.pbar .brand b { color: var(--text); font-weight: 600; }
+.pbar .seg button { font-size: 12px; }
+.pbar .seg button:disabled { opacity: .4; cursor: default; }
+.cap { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.cap .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line-2); }
+.cap.armed .dot { background: var(--warn); }
+.cap.recording .dot { background: var(--bad); animation: blink 1s infinite; }
+.cap.done .dot { background: var(--teal); }
+@keyframes blink { 50% { opacity: .3; } }
+.plugin .player { padding: 14px 16px; margin-bottom: 12px; }
+.plugin .now { margin-bottom: 8px; min-height: 0; }
+.plugin .now-title { font-size: 14px; color: var(--muted); font-weight: 500; }
+.plugin .now { align-items: center; }
+.plugin .now-meta { margin-left: auto; }
+.target-pick { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); flex: 0 1 260px; min-width: 0; }
+.solo-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+.solo-row .ctl-label { margin: 0; }
+.solo-row .seg button { font-size: 12px; }
+body.loopback #ab-switch, body.loopback:not(.can-route) #listen-mode, body.loopback:not(.can-route) .solo-row { opacity: .35; pointer-events: none; }
+.target-pick select { padding: 5px 8px; font-size: 13px; flex: 1 1 0; min-width: 0; }
+.plugin canvas.eq { height: 250px; }
+.plugin .tabs { margin-bottom: 12px; }
+canvas.meter { display: block; width: 100%; background: var(--bg-2); border-radius: 10px; }
+canvas.scope { height: 170px; }
+.ref-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ref-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--bg-2); border-radius: 9px; }
+.ref-list li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-list li small { color: var(--faint); font-family: var(--mono); }
+table.res tr.this td { background: var(--teal-dim); }
+.album-pick { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
+.album-pick .chip { cursor: pointer; }
+.album-pick .chip.off { opacity: .4; }
+.toast { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 20px); opacity: 0; transition: .2s; background: var(--card-2); border: 1px solid var(--line-2); padding: 9px 14px; border-radius: 10px; font-size: 13px; pointer-events: none; z-index: 20; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.error { border-color: var(--bad); color: var(--bad); }
+
+/* Overlap tab */
+.ov-roles { gap: 18px; margin-top: 10px; align-items: center; }
+.ov-roles .field { display: flex; align-items: center; gap: 6px; }
+.ov-roles select { width: auto; }
+.ov-key { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; font-weight: 700; font-size: 12px; color: #04201c; }
+.ov-key.a { background: var(--teal); }
+.ov-key.b { background: var(--warn); }
+.ov-status .ok { color: var(--teal); }
+.ov-guide { margin: 6px 0 0; padding-left: 18px; }
+.ov-guide li { margin: 4px 0; }
+canvas.chart.ov-spec { height: 220px; }
+canvas.chart.ov-meter { height: 170px; cursor: pointer; }
+canvas.chart.ov-heat { height: 150px; background: var(--bg-2); border-radius: 8px; }
+.ov-sugg { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.ov-sugg li { line-height: 1.5; }
+.ov-sugg li.side-A::marker { color: var(--teal); }
+.ov-sugg li.side-B::marker { color: var(--warn); }
+.ov-sugg li.side-both::marker { color: var(--bad); }

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MixHog
+GenericName=Audio analyzer
+Comment=Live tonal balance and loudness against genre targets
+Exec=/usr/bin/mixhog
+Icon=mixhog
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=analyzer;analyser;loudness;LUFS;EQ;spectrum;mixing;
+StartupWMClass=MixHog

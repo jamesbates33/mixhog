@@ -1,0 +1,8 @@
+# Never execute scripts from the uploads folder; only serve MP3s.
+Options -Indexes -ExecCGI
+<FilesMatch "\.(php|phtml|phar|php\d|pl|py|cgi|sh|html?|svg|js)$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+</IfModule>
