@@ -82,7 +82,7 @@
       ul.append(h('li', { class: u.disabled ? 'dim' : '' },
         h('span', { class: 'num', text: i + 1 }),
         h('div', null,
-          h('div', null, h('span', { text: u.email }), ...badges),
+          h('div', null, h('span', { text: u.email }), u.username ? h('span', { class: 'hint', text: `  ${u.username}` }) : null, ...badges),
           h('div', { class: 'meta', text: meta }),
           storage, extra),
         acts));

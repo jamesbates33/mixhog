@@ -342,6 +342,47 @@ function passcode_hash(): string
 const PASSWORD_MIN = 10;
 
 /** Lower-cased, validated email, or fail(). */
+/**
+ * Username (stored in users.display_name): shown in the app instead of the email, and accepted at login.
+ * 3-30 characters: letters, numbers, spaces and _ - . ' (starting with a letter or number), never an @,
+ * so login can tell it from an email. Unique ignoring case (the column's collation). '' = none.
+ */
+function clean_username($value, ?int $exceptId = null): string
+{
+    $n = trim(preg_replace('/\s+/u', ' ', (string)$value) ?? '');
+    if ($n === '') {
+        return '';
+    }
+    if (mb_strlen($n) < 3 || mb_strlen($n) > 30) {
+        fail('Usernames are 3 to 30 characters');
+    }
+    if (!preg_match("/^[\p{L}\p{N}][\p{L}\p{N} _.'-]*$/u", $n)) {
+        fail('Use letters, numbers, spaces and _ - . \' in a username, starting with a letter or number');
+    }
+    $stmt = db()->prepare('SELECT id FROM users WHERE display_name = ? AND id <> ?');
+    $stmt->execute([$n, $exceptId ?? 0]);
+    if ($stmt->fetchColumn() !== false) {
+        fail('That username is taken');
+    }
+    return $n;
+}
+
+/** Login accepts an email or a username: anything with an @ is an email. */
+function user_by_login(string $login): ?array
+{
+    $login = trim($login);
+    if ($login === '' || strlen($login) > 254) {
+        return null;
+    }
+    if (strpos($login, '@') !== false) {
+        return user_by_email(strtolower($login));
+    }
+    $stmt = db()->prepare('SELECT * FROM users WHERE display_name = ?');
+    $stmt->execute([preg_replace('/\s+/u', ' ', $login)]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+}
+
 function clean_email($value): string
 {
     $e = strtolower(trim((string)$value));
@@ -377,6 +418,7 @@ function user_public(array $u): array
     return [
         'id'            => (int)$u['id'],
         'email'         => $u['email'],
+        'username'      => ($u['display_name'] ?? null) ?: null,
         'role'          => $u['role'],
         'plan'          => $u['plan'] ?? 'beta',
         'disabled'      => (bool)$u['disabled'],

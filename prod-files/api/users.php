@@ -13,7 +13,7 @@ $pdo = db();
 
 function users_list(): array
 {
-    $rows = db()->query("SELECT u.id, u.email, u.role, u.plan, u.disabled, u.email_confirmed_at, u.created_at, u.last_login_at,
+    $rows = db()->query("SELECT u.id, u.email, u.display_name, u.role, u.plan, u.disabled, u.email_confirmed_at, u.created_at, u.last_login_at,
                                 u.storage_limit, u.plugin_token_hash IS NOT NULL AS plugin, b.code, b.note,
                                 (SELECT COUNT(*) FROM projects p WHERE p.owner_id = u.id) AS projects,
                                 (SELECT COUNT(*) FROM projects p WHERE p.owner_id = u.id AND p.visibility = 'published') AS published,
@@ -23,6 +23,7 @@ function users_list(): array
                          ORDER BY u.role = 'admin' DESC, u.created_at")->fetchAll();
     return array_map(fn($u) => [
         'id'         => (int)$u['id'],
+        'username'   => $u['display_name'],
         'email'      => $u['email'],
         'role'       => $u['role'],
         'plan'       => $u['plan'],

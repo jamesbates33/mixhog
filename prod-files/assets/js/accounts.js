@@ -29,6 +29,10 @@
     $('#login-resend').hidden = true;
     $$('[data-in]', dlg).forEach((el) => { el.hidden = !el.dataset.in.split(' ').includes(m); });
     form.password.autocomplete = m === 'signup' ? 'new-password' : 'current-password';
+    // log in takes an email or a username; sign up and reset need the email
+    $('#login-id-label').textContent = m === 'login' ? 'Email or username' : 'Email';
+    form.email.type = m === 'login' ? 'text' : 'email';
+    form.email.autocomplete = m === 'login' ? 'username' : 'email';
     form.password.placeholder = m === 'signup' ? 'At least 10 characters' : '';
     (form.email.value ? (m === 'forgot' ? form.email : form.password) : form.email).focus();
   }
@@ -39,7 +43,7 @@
     $('#login-submit').hidden = true;
   }
   function open(m = 'login') {
-    form.password.value = ''; form.confirm.value = '';
+    form.password.value = ''; form.confirm.value = ''; form.name.value = '';
     dlg.showModal();
     setMode(m);
     tsStart();
@@ -105,7 +109,8 @@
     e.preventDefault();
     if (busy) return;
     const email = form.email.value.trim();
-    if (!email) { $('#login-err').textContent = 'Enter your email'; form.email.focus(); return; }
+    if (!email) { $('#login-err').textContent = mode === 'login' ? 'Enter your email or username' : 'Enter your email'; form.email.focus(); return; }
+    if (mode !== 'login' && !email.includes('@')) { $('#login-err').textContent = 'Enter your email address'; form.email.focus(); return; }
     if (mode !== 'forgot' && !form.password.value) { $('#login-err').textContent = 'Enter your password'; form.password.focus(); return; }
     if (mode === 'signup') {
       if (form.password.value !== form.confirm.value) { $('#login-err').textContent = 'The two passwords don\'t match'; form.confirm.focus(); return; }
@@ -122,7 +127,7 @@
         location.href = location.pathname;
         return;
       } else if (mode === 'signup') {
-        await post('api/signup.php', { email, password: form.password.value, confirm: form.confirm.value, agree: '1', ...bot });
+        await post('api/signup.php', { name: form.name.value.trim(), email, password: form.password.value, confirm: form.confirm.value, agree: '1', ...bot });
         form.password.value = ''; form.confirm.value = '';
         A.ping('signup');
         done(`Account created. We've emailed a confirmation link to ${email}: open it to finish signing up (check spam if it doesn't arrive in a few minutes).`);
@@ -147,10 +152,13 @@
     $('#account-btn').hidden = $('#logout-btn').hidden = !me;
     const text = $('#bar-text');
     text.innerHTML = '';
-    if (local) text.append(h('strong', { text: 'ON THIS DEVICE' }), me ? `  ${me.email}` : '');
+    // never the email here (people share their screen and record videos): the display name if set
+    const who = me && me.username ? `  ${me.username}` : '';
+    if (local) text.append(h('strong', { text: 'ON THIS DEVICE' }), who);
     if (!me) return;
-    if (!local) text.append(h('strong', { text: s.admin ? 'ADMIN' : me.plan === 'free' ? 'FREE' : 'CLOUD' }), `  ${me.email}`);
-    $('#account-email').textContent = `Logged in as ${me.email}`;
+    if (!local) text.append(h('strong', { text: s.admin ? 'ADMIN' : me.plan === 'free' ? 'FREE' : 'CLOUD' }), who);
+    $('#account-email').textContent = 'hidden';
+    $('#account-email-show').hidden = false;
     $('#delete-account').hidden = !!s.admin;
   }
   document.addEventListener('jambi:session', (e) => { showUser(e.detail); if (e.detail && e.detail.storage) showMeter(e.detail.storage); });
@@ -191,10 +199,27 @@
   const adlg = $('#account-dialog'), aform = $('#account-form');
   $('#account-btn').addEventListener('click', () => {
     aform.reset();
+    aform.display_name.value = (me && me.username) || '';
+    $('#account-email').textContent = 'hidden';
+    $('#account-email-show').hidden = false;
     $('#account-err').textContent = '';
     adlg.showModal();
-    aform.current.focus();
+    aform.display_name.focus();
   });
+  $('#account-email-show').addEventListener('click', () => {
+    $('#account-email').textContent = me ? me.email : '';
+    $('#account-email-show').hidden = true;
+  });
+  $('#account-name-save').addEventListener('click', async () => {
+    $('#account-err').textContent = '';
+    try {
+      const res = await post('api/account.php', { action: 'name', name: aform.display_name.value.trim() });
+      state.session.user = res.user;
+      showUser(state.session);
+      toast(res.user.username ? 'Username saved' : 'Username removed');
+    } catch (err) { $('#account-err').textContent = err.message; }
+  });
+  aform.display_name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#account-name-save').click(); } });
   $('#account-close').addEventListener('click', () => adlg.close());
   aform.addEventListener('submit', async (e) => {
     e.preventDefault();

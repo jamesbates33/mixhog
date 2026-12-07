@@ -3,6 +3,7 @@
 //   GET                                       -> { user }
 //   GET  ?action=export                       -> everything stored about you, as a JSON download
 //   POST action=password current, password    -> changes the password (logs out other sessions)
+//   POST action=name     name                 -> sets the username (shown instead of the email, can log in; '' clears it)
 //   POST action=delete   password, confirm=DELETE -> deletes the account and everything in it
 require __DIR__ . '/_bootstrap.php';
 
@@ -37,7 +38,7 @@ function export_account(array $user): void
     $data = [
         'exported_at' => date('c'),
         'account'     => [
-            'email' => $user['email'], 'role' => $user['role'], 'created_at' => $user['created_at'],
+            'email' => $user['email'], 'username' => $user['display_name'] ?? null, 'role' => $user['role'], 'created_at' => $user['created_at'],
             'email_confirmed_at' => $user['email_confirmed_at'], 'terms_accepted_at' => $user['terms_accepted_at'] ?? null,
             'last_login_at' => $user['last_login_at'], 'storage_limit_bytes' => $user['storage_limit'] !== null ? (int)$user['storage_limit'] : null,
             'disabled' => (bool)$user['disabled'], 'plugin_linked_at' => $user['plugin_token_created'] ?? null,
@@ -57,6 +58,19 @@ function export_account(array $user): void
 require_method('POST');
 
 switch ((string)($_POST['action'] ?? '')) {
+    case 'name':
+        $name = clean_username($_POST['name'] ?? '', (int)$user['id']);
+        try {
+            db()->prepare('UPDATE users SET display_name = ? WHERE id = ?')->execute([$name === '' ? null : $name, $user['id']]);
+        } catch (PDOException $e) {
+            if (strpos($e->getMessage(), 'uq_display_name') === false) {
+                throw $e;
+            }
+            fail('That username is taken'); // someone else picked it at the same moment
+        }
+        $user['display_name'] = $name === '' ? null : $name;
+        json_out(['ok' => true, 'user' => user_public($user)]);
+
     case 'password':
         rate_limit('password', 5, 15);
         $current = (string)($_POST['current'] ?? '');

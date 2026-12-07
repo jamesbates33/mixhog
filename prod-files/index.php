@@ -52,7 +52,7 @@ if ($site === 'app' && !$meta['found']) {
     $meta['cover'] = null;
 } else {
     $title = ($meta['artist'] !== '' ? $meta['artist'] . ' - ' : '') . $meta['album'];
-    $desc = $meta['release'] ? 'Listen to ' . $title . '.' : $title . ', work in progress.';
+    $desc = 'Listen to ' . $title . '.';
 }
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 // first paint, before app.js decides: no login cookie on the app = the landing page (no player flash)
@@ -592,7 +592,7 @@ header('Cache-Control: no-cache');
             <li><span class="mono">Song Title</span> is the track title.</li>
             <li><span class="mono">7</span> at the end is the bounce number (<span class="mono">v7</span>, <span class="mono">(7)</span> and <span class="mono">#7</span> work too).</li>
           </ul>
-          <p style="margin:6px 0 0">The player shows it as “1. Artist - Song Title”. Adding a file with the same title replaces that track, and the new file's bounce number is used. Bounce numbers are only shown to you, and are hidden on the player in release mode.</p>
+          <p style="margin:6px 0 0">The player shows it as “1. Artist - Song Title”. Adding a file with the same title replaces that track, and the new file's bounce number is used. Bounce numbers are only shown to you.</p>
         </div>
       </div>
       <div class="card panel">
@@ -630,10 +630,6 @@ header('Cache-Control: no-cache');
             <label class="field">Type
               <select class="text-in" name="kind"><option value="lp">LP (album)</option><option value="ep">EP</option></select>
             </label>
-          </div>
-          <div style="margin:18px 0;display:grid;gap:14px">
-            <label class="switch"><input type="checkbox" name="allow_downloads"> Allow listeners to download tracks</label>
-            <label class="switch"><input type="checkbox" name="release_mode"> Release mode <small class="hint" style="margin:0">hides “work in progress” and plays tracks back to back (gapless)</small></label>
           </div>
           <label class="field" style="max-width:360px;margin-bottom:18px">Analyser detail
             <select class="text-in" name="eq_detail">
@@ -813,7 +809,8 @@ header('Cache-Control: no-cache');
   <form id="login-form" method="dialog" novalidate>
     <h2 id="login-title">Log in</h2>
     <p class="hint" id="login-intro" hidden></p>
-    <label class="field" data-in="login signup forgot">Email<input class="text-in" type="email" name="email" autocomplete="email" maxlength="254"></label>
+    <label class="field" data-in="signup">Username <small class="hint" style="margin:0">optional: shown instead of your email, and you can log in with it</small><input class="text-in" name="name" autocomplete="username" maxlength="30" placeholder="e.g. your artist or band name"></label>
+    <label class="field" data-in="login signup forgot"><span id="login-id-label">Email</span><input class="text-in" type="email" name="email" autocomplete="email" maxlength="254"></label>
     <label class="field" data-in="login signup">Password<input class="text-in" type="password" name="password" autocomplete="current-password" maxlength="72"></label>
     <label class="field" data-in="signup">Confirm password<input class="text-in" type="password" name="confirm" autocomplete="new-password" maxlength="72"></label>
     <label class="switch agree" data-in="signup"><input type="checkbox" name="agree"> <span>I agree to the <a href="legal.php?p=terms" target="_blank" rel="noopener">Terms of use</a> and <a href="legal.php?p=privacy" target="_blank" rel="noopener">Privacy policy</a></span></label>
@@ -856,7 +853,12 @@ header('Cache-Control: no-cache');
 <dialog id="account-dialog">
   <form id="account-form" method="dialog" novalidate>
     <h2>Account</h2>
-    <p class="hint" id="account-email"></p>
+    <p class="hint">Email: <span id="account-email">hidden</span> <button class="link-btn" type="button" id="account-email-show">Show</button></p>
+    <div class="ctl-label">Username</div>
+    <div class="row" style="justify-content:flex-start;margin-top:0">
+      <input class="text-in" name="display_name" maxlength="30" autocomplete="username" placeholder="Shown instead of your email; log in with it too" aria-label="Username" style="flex:1">
+      <button class="btn" type="button" id="account-name-save">Save</button>
+    </div>
     <div class="ctl-label">Change password</div>
     <label class="field">Current password<input class="text-in" type="password" name="current" autocomplete="current-password" maxlength="72"></label>
     <label class="field">New password <small class="hint" style="margin:0">at least 10 characters</small><input class="text-in" type="password" name="password" autocomplete="new-password" maxlength="72"></label>
@@ -889,15 +891,15 @@ header('Cache-Control: no-cache');
 <script src="assets/js/report.js?v=37"></script>
 <script src="assets/js/live.js?v=37"></script>
 <script src="assets/js/local-store.js?v=40"></script>
-<script src="assets/js/app.js?v=40"></script>
+<script src="assets/js/app.js?v=41"></script>
 <script src="assets/js/help.js?v=38"></script>
 <script src="assets/js/compare.js?v=37"></script>
 <script src="assets/js/album.js?v=37"></script>
 <script src="assets/js/plugin-link.js?v=37"></script>
-<script src="assets/js/accounts.js?v=40"></script>
+<script src="assets/js/accounts.js?v=42"></script>
 <script src="assets/js/projects.js?v=40"></script>
 <script src="assets/js/site.js?v=41"></script>
-<script src="assets/js/users.js?v=39"></script>
+<script src="assets/js/users.js?v=40"></script>
 <script src="assets/js/stats.js?v=37"></script>
 </body>
 </html>

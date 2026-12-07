@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 CREATE TABLE IF NOT EXISTS users (
   id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
   email              VARCHAR(254) NOT NULL,                  -- stored lower-case
+  display_name       VARCHAR(40) NULL,                       -- the username (016/017): shown instead of the email, can log in
   password_hash      VARCHAR(255) NOT NULL,
   role               ENUM('admin','tester') NOT NULL DEFAULT 'tester',
   plan               VARCHAR(16) NOT NULL DEFAULT 'beta',      -- free = audio stays in the browser (014); beta = on the server
@@ -108,6 +109,7 @@ CREATE TABLE IF NOT EXISTS users (
   last_login_at      DATETIME NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_email (email),
+  UNIQUE KEY uq_display_name (display_name),
   UNIQUE KEY uq_plugin_token (plugin_token_hash)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

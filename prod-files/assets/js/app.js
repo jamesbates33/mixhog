@@ -493,8 +493,8 @@
     return { title: s.trim(), bounce, num };
   }
   const hasBounce = (t) => t && t.bounce != null;
-  // bounce shows on the player only while mixing (release mode off); admin panels always show it
-  const showBounce = (t) => state.admin && !state.settings.release_mode && hasBounce(t);
+  // bounce numbers are only ever shown to the project's owner
+  const showBounce = (t) => state.admin && hasBounce(t);
   const verLabel = (t) => `v${t.version}` + (hasBounce(t) ? ` · bounce ${t.bounce}` : '');
 
   // free accounts: a track added in another browser has no audio here (url null)
@@ -809,10 +809,9 @@
     const appName = document.body.dataset.site === 'album' ? 'Jambi' : 'MixHog';
     document.title = s.artist ? `${s.artist} - ${s.album_title}` : (s.album_title || appName);
     const total = state.tracks.reduce((a, t) => a + (t.duration || 0), 0);
-    const wip = s.release_mode ? '' : ' · work in progress';
     $('#album-sub').textContent = state.tracks.length
-      ? `${state.tracks.length} track${state.tracks.length === 1 ? '' : 's'}${total ? ' · ' + fmtTime(total) : ''}${wip}`
-      : (s.release_mode ? '' : 'work in progress');
+      ? `${state.tracks.length} track${state.tracks.length === 1 ? '' : 's'}${total ? ' · ' + fmtTime(total) : ''}`
+      : '\u00a0';
     const cover = $('#cover');
     if (s.cover) { if (cover.getAttribute('src') !== s.cover) cover.src = s.cover; cover.alt = `${s.album_title} cover`; cover.hidden = false; }
     else { cover.hidden = true; cover.removeAttribute('src'); }
@@ -831,7 +830,7 @@
       h('span', { class: 't-eq', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
       h('span', { class: 't-name', text: trackLabel(i) }),
       !t.url && t.device ? h('span', { class: 't-missing', title: NOT_HERE, text: 'not in this browser' }) : null,
-      showBounce(t) ? h('span', { class: 't-bounce mono', title: 'Bounce number (from the file name). Hidden in release mode.', text: 'bounce ' + t.bounce }) : null,
+      showBounce(t) ? h('span', { class: 't-bounce mono', title: 'Bounce number (from the file name). Only you see it.', text: 'bounce ' + t.bounce }) : null,
       h('span', { class: 't-dur mono', text: t.duration ? fmtTime(t.duration) : '' }),
       (state.settings.allow_downloads || state.admin) && (t.url || !t.device) ? h('a', {
         class: 'icon-btn t-dl', href: state.local || t.device ? t.url : `api/download.php?id=${t.id}`, download: state.local || t.device ? (t.file || t.title) : null, title: 'Download', 'aria-label': `Download ${t.title}`,
@@ -1425,7 +1424,8 @@
       e.preventDefault();
       try {
         const oldDetail = detail();
-        const res = await post('api/admin.php', { action: 'save_settings', artist: sf.artist.value.trim(), album_title: sf.album_title.value.trim(), kind: sf.kind.value, allow_downloads: sf.allow_downloads.checked ? '1' : '0', release_mode: sf.release_mode.checked ? '1' : '0', eq_detail: sf.eq_detail.value });
+        const res = await post('api/admin.php', { action: 'save_settings', artist: sf.artist.value.trim(), album_title: sf.album_title.value.trim(), kind: sf.kind.value, // no switches for these since publishing was hidden (2026-12-07): keep what's stored
+          allow_downloads: state.settings.allow_downloads ? '1' : '0', release_mode: state.settings.release_mode ? '1' : '0', eq_detail: sf.eq_detail.value });
         state.settings = res.settings;
         if (res.projects) { state.projects = res.projects; document.dispatchEvent(new CustomEvent('jambi:projects')); }
         if (detail() !== oldDetail) { state.reportKey = null; renderReportFor(); document.dispatchEvent(new CustomEvent('jambi:target')); }
@@ -1636,8 +1636,6 @@
     sf.artist.value = state.settings.artist;
     sf.album_title.value = state.settings.album_title;
     sf.kind.value = state.settings.kind || 'lp';
-    sf.allow_downloads.checked = state.settings.allow_downloads;
-    sf.release_mode.checked = state.settings.release_mode;
     sf.eq_detail.value = String(detail());
     renderCoverSettings();
     $$('.help-btn.on-eq').forEach((b) => { b.hidden = false; });

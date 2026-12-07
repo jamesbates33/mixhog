@@ -1,10 +1,11 @@
 <?php
-// POST email, password, confirm, agree  ->  creates a free account and emails a confirmation link.
+// POST name (optional username), email, password, confirm, agree  ->  creates a free account and emails a confirmation link.
 require __DIR__ . '/_bootstrap.php';
 require_method('POST');
 require_turnstile();
 
 rate_limit('signup', 10, 60);
+$name = clean_username($_POST['name'] ?? '');
 $email = clean_email($_POST['email'] ?? '');
 $password = check_new_password($_POST['password'] ?? '');
 if (!hash_equals($password, (string)($_POST['confirm'] ?? ''))) {
@@ -23,8 +24,16 @@ if (user_by_email($email) !== null) {
 }
 // always a free account (migration 014): projects on the server, audio in the browser.
 // Cloud storage is given by the admin (Admin → Users → Give cloud storage).
-$pdo->prepare('INSERT INTO users (email, password_hash, role, plan, storage_limit, terms_accepted_at) VALUES (?, ?, ?, ?, ?, NOW())')
-    ->execute([$email, password_hash($password, PASSWORD_DEFAULT), 'tester', 'free', 0]);
+try {
+    $pdo->prepare('INSERT INTO users (email, display_name, password_hash, role, plan, storage_limit, terms_accepted_at) VALUES (?, ?, ?, ?, ?, ?, NOW())')
+        ->execute([$email, $name === '' ? null : $name, password_hash($password, PASSWORD_DEFAULT), 'tester', 'free', 0]);
+} catch (PDOException $e) {
+    $pdo->rollBack();
+    if (strpos($e->getMessage(), 'uq_display_name') === false) {
+        throw $e;
+    }
+    fail('That username is taken'); // picked by someone else at the same moment
+}
 $pdo->commit();
 
 $user = user_by_email($email);
