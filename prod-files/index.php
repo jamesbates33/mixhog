@@ -658,6 +658,13 @@ header('Cache-Control: no-cache');
           <span class="hint grow" id="featured-status" style="margin:0"></span>
           <button class="btn" type="button" id="featured-btn">Show on jambi.co.uk</button>
         </div>
+        <div id="album-key-box" hidden>
+          <div class="row" style="align-items:center;gap:10px;margin-top:8px">
+            <span class="hint grow" style="margin:0">jambi.co.uk copies this project when you click <b>Sync</b> in its admin panel. Connect it once with an album key.</span>
+            <button class="btn" type="button" id="album-key-btn">Make album key</button>
+          </div>
+          <input class="text-in mono" id="album-key-out" readonly hidden aria-label="Album key" style="width:100%;margin-top:8px">
+        </div>
         <div id="storage-box" hidden>
           <div class="ctl-label" style="margin-top:14px">Where the audio is kept</div>
           <div class="row" style="align-items:center;gap:10px;margin-top:4px">
@@ -897,7 +904,7 @@ header('Cache-Control: no-cache');
 <script src="assets/js/album.js?v=37"></script>
 <script src="assets/js/plugin-link.js?v=37"></script>
 <script src="assets/js/accounts.js?v=42"></script>
-<script src="assets/js/projects.js?v=40"></script>
+<script src="assets/js/projects.js?v=41"></script>
 <script src="assets/js/site.js?v=41"></script>
 <script src="assets/js/users.js?v=40"></script>
 <script src="assets/js/stats.js?v=37"></script>

@@ -38,3 +38,7 @@ backups/
 # private notes (kept locally, not published)
 CLAUDE.md
 PLAN.md
+
+# album site: local test config and runtime data (never commit)
+album-site/album-config.php
+album-site/album-data/

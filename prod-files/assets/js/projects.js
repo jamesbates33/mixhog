@@ -41,10 +41,11 @@
     $('#featured-row').hidden = !isAdmin || !cur;
     if (isAdmin && cur) {
       $('#featured-status').textContent = cur.featured
-        ? 'jambi.co.uk plays this project.'
-        : 'jambi.co.uk plays another project.';
+        ? 'jambi.co.uk shows this project.'
+        : 'jambi.co.uk shows another project.';
       $('#featured-btn').hidden = cur.featured;
     }
+    $('#album-key-box').hidden = !isAdmin || !cur || !cur.featured;
     renderStorage(cur);
   }
 
@@ -176,6 +177,30 @@
       toast('jambi.co.uk now plays this project');
     } catch (err) { toast(err.message, true); }
   });
+  // album key for jambi.co.uk's Sync button (api/album_sync.php). A new key replaces the old one,
+  // so the first click only asks.
+  let keyArmed = false;
+  $('#album-key-btn').addEventListener('click', async () => {
+    const btn = $('#album-key-btn');
+    if (!keyArmed) {
+      keyArmed = true;
+      btn.textContent = 'Sure? Replaces the old key';
+      setTimeout(() => { keyArmed = false; btn.textContent = 'Make album key'; }, 4000);
+      return;
+    }
+    keyArmed = false;
+    btn.textContent = 'Make album key';
+    try {
+      const res = await post('api/album_sync.php', { action: 'make_key' });
+      const out = $('#album-key-out');
+      out.value = res.key;
+      out.hidden = false;
+      out.select();
+      try { await navigator.clipboard.writeText(res.key); toast('Album key copied: paste it into jambi.co.uk/admin.php'); }
+      catch (e) { toast('Copy the album key and paste it into jambi.co.uk/admin.php'); }
+    } catch (err) { toast(err.message, true); }
+  });
+
   $('#delete-project-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const typed = e.target.confirm.value.trim();
