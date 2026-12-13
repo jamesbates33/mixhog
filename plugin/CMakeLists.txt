@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(MixHogPlugin VERSION 1.2.0)
+project(MixHogPlugin VERSION 1.2.1)
 
 # JUCE: uses plugin/.deps/JUCE if present (fast local builds), otherwise downloads it.
 set(JUCE_TAG 9.0.6)

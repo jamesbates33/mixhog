@@ -4,7 +4,7 @@
 # Re-run makepkg -si after pulling changes to upgrade. The VST3 goes in /usr/lib/vst3, which
 # Linux hosts (Reaper, Bitwig, Ardour, Carla) scan by default.
 pkgname=mixhog
-pkgver=1.2.0
+pkgver=1.2.1
 pkgrel=1
 pkgdesc="MixHog: live tonal balance and loudness against genre targets, reference A/B and mix reports"
 arch=('x86_64')
