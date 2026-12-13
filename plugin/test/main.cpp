@@ -70,6 +70,50 @@ int main (int argc, char** argv)
     // Linux routing check: JambiTest --route <monitor source> [seconds]
     // Monitors the output, turns on the Bass solo (routes the playing apps through the app),
     // waits, then turns it off. Inspect with pactl / parecord from another shell meanwhile.
+    // Band match check: JambiTest --match case.txt (written by the site's J.matchEq in Node):
+    // line 1 = 30 gains (dB, J.BANDS order), line 2 = Q, line 3 = level (dB), then "freq expectedDb"
+    // lines. Sines through the processor must come out at the site's predicted level (±0.15 dB).
+    if (argc >= 3 && juce::String (argv[1]) == "--match")
+    {
+        juce::StringArray lines; lines.addLines (juce::File (argv[2]).loadFileAsString());
+        lines.removeEmptyStrings();
+        auto nums = [] (const juce::String& l) { juce::StringArray t; t.addTokens (l, " ", ""); t.removeEmptyStrings(); return t; };
+        const auto g = nums (lines[0]);
+        const double sr = 48000; const int bs = 512;
+        int fails = 0;
+        for (int li = 3; li < lines.size(); ++li)
+        {
+            const auto t = nums (lines[li]);
+            const double f = t[0].getDoubleValue(), want = t[1].getDoubleValue();
+            JambiProcessor p;
+            p.setPlayConfigDetails (2, 2, sr, bs);
+            p.prepareToPlay (sr, bs);
+            for (int i = 0; i < jambi::MatchEq::N; ++i) p.matchGain[i] = g[i].getFloatValue();
+            p.matchQ = lines[1].getFloatValue();
+            p.matchLevel = lines[2].getFloatValue();
+            p.matchOn = true;
+            juce::AudioBuffer<float> b (2, bs); juce::MidiBuffer midi;
+            double ph = 0, inP = 0, outP = 0;
+            for (int blk = 0; blk < 400; ++blk)   // ~4.3 s: glide in, settle, then measure the last 2 s
+            {
+                for (int i = 0; i < bs; ++i)
+                {
+                    const float x = (float) (0.25 * std::sin (ph)); ph += 2 * juce::MathConstants<double>::pi * f / sr;
+                    b.setSample (0, i, x); b.setSample (1, i, x);
+                    if (blk >= 212) inP += (double) x * x;
+                }
+                p.processBlock (b, midi);
+                if (blk >= 212) for (int i = 0; i < bs; ++i) outP += (double) b.getSample (0, i) * b.getSample (0, i);
+            }
+            const double got = 10 * std::log10 (outP / inP);
+            const bool ok = std::abs (got - want) < 0.15;
+            if (! ok) ++fails;
+            std::printf ("  %s %7.1f Hz  want %+6.2f dB  got %+6.2f dB\n", ok ? "ok  " : "FAIL", f, want, got);
+        }
+        std::printf ("%s\n", fails ? "MATCH FAILED" : "match: all passed");
+        return fails ? 1 : 0;
+    }
+
     if (argc >= 3 && juce::String (argv[1]) == "--route")
     {
         JambiProcessor p;
@@ -78,12 +122,12 @@ int main (int argc, char** argv)
         std::printf ("monitor: %s %s\n", err.isEmpty() ? "ok" : "FAIL", err.toRawUTF8());
         if (err.isNotEmpty()) return 1;
         juce::Thread::sleep (1000);
-        p.soloLo = 56; p.soloHi = 140;
+        p.soloLo[0] = 56; p.soloHi[0] = 140;
         err = p.updateRouting();
         std::printf ("route on: %s %s routing=%d\n", err.isEmpty() ? "ok" : "FAIL", err.toRawUTF8(), (int) p.monitorSourceInfo()["routing"]);
         std::fflush (stdout);
         juce::Thread::sleep (secs * 1000);
-        p.soloHi = 0;
+        p.soloHi[0] = 0;
         err = p.updateRouting();
         std::printf ("route off: %s %s routing=%d\n", err.isEmpty() ? "ok" : "FAIL", err.toRawUTF8(), (int) p.monitorSourceInfo()["routing"]);
         std::fflush (stdout);
@@ -166,10 +210,14 @@ int main (int argc, char** argv)
         }
         return 20 * std::log10 (e2 / 149 / (0.5 / std::sqrt (2.0)));
     };
-    p.soloLo = 60; p.soloHi = 250;
+    p.soloLo[0] = 60; p.soloHi[0] = 250;
     const double pass = toneThrough (120), cut = toneThrough (2000);
-    p.soloHi = 0;
+    // two ranges at once (sub + upper mids): both pass, the gap between them is cut
+    p.soloLo[0] = 20; p.soloHi[0] = 56; p.soloLo[1] = 1800; p.soloHi[1] = 5500;
+    const double two1 = toneThrough (35), two2 = toneThrough (3000), gap = toneThrough (400);
+    p.soloHi[0] = 0; p.soloHi[1] = 0;
     const double off = toneThrough (2000);
     std::printf ("solo 60-250 Hz: 120 Hz %.1f dB, 2 kHz %.1f dB; solo off: 2 kHz %.1f dB\n", pass, cut, off);
+    std::printf ("solo 20-56 + 1.8-5.5k: 35 Hz %.1f dB, 3 kHz %.1f dB, 400 Hz %.1f dB\n", two1, two2, gap);
     return 0;
 }

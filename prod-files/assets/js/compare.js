@@ -159,7 +159,8 @@
     const f = fmtFn || ((v) => fmt(v, d));
     let delta = b - a;
     if (Math.abs(delta) < 0.5 * Math.pow(10, -d)) delta = 0;
-    return h('tr', null, h('td', { text: label }), h('td', { class: 'mono', text: f(a) + (fmtFn ? '' : unit) }), h('td', { class: 'mono', text: f(b) + (fmtFn ? '' : unit) }),
+    const tip = J.termTip(label);
+    return h('tr', null, h('td', { text: label, title: tip || null, class: tip ? 'has-tip' : null }), h('td', { class: 'mono', text: f(a) + (fmtFn ? '' : unit) }), h('td', { class: 'mono', text: f(b) + (fmtFn ? '' : unit) }),
       h('td', { class: 'mono' + (Math.abs(delta) >= thr ? ' chg' : ''), text: isFinite(delta) && !fmtFn ? (delta > 0 ? '+' : '') + delta.toFixed(d) + unit : '' }));
   }
 

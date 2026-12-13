@@ -272,13 +272,35 @@ juce::WebBrowserComponent::Options JambiEditor::options()
 
         .withNativeFunction ("setSolo", [this] (auto& args, Completion done)
         {
-            // set hi first to 0 so the audio thread never sees a half-updated band
-            const float lo = args.size() > 0 ? (float) (double) args[0] : 0.0f;
-            const float hi = args.size() > 1 ? (float) (double) args[1] : 0.0f;
-            proc.soloHi = 0.0f;
-            proc.soloLo = lo;
-            proc.soloHi = hi;
+            // setSolo([lo, hi, lo, hi, ...]) for several ranges (J.soloRuns), or the old setSolo(lo, hi).
+            // Each hi goes to 0 first so the audio thread never sees a half-updated range.
+            float lo[jambi::SoloBands::R] {}, hi[jambi::SoloBands::R] {};
+            if (args.size() > 0 && args[0].isArray())
+            {
+                const auto* a = args[0].getArray();
+                for (int r = 0; r < jambi::SoloBands::R && 2 * r + 1 < a->size(); ++r)
+                    { lo[r] = (float) (double) (*a)[2 * r]; hi[r] = (float) (double) (*a)[2 * r + 1]; }
+            }
+            else
+            {
+                lo[0] = args.size() > 0 ? (float) (double) args[0] : 0.0f;
+                hi[0] = args.size() > 1 ? (float) (double) args[1] : 0.0f;
+            }
+            for (int r = 0; r < jambi::SoloBands::R; ++r) { proc.soloHi[r] = 0.0f; proc.soloLo[r] = lo[r]; proc.soloHi[r] = hi[r]; }
             routeLater (done);
+        })
+
+        .withNativeFunction ("setMatch", [this] (auto& args, Completion done)
+        {
+            // setMatch(gains[30], q, levelDb) from J.matchEq(); no gains = off
+            const auto* g = args.size() > 0 ? args[0].getArray() : nullptr;
+            const bool on = g != nullptr && g->size() == jambi::MatchEq::N;
+            for (int i = 0; i < jambi::MatchEq::N; ++i)
+                proc.matchGain[i] = on ? (float) (double) (*g)[i] : 0.0f;
+            if (args.size() > 1) proc.matchQ = (float) (double) args[1];
+            proc.matchLevel = on && args.size() > 2 ? (float) (double) args[2] : 0.0f;
+            const bool was = proc.matchOn.exchange (on);
+            if (was != on) routeLater (done); else done (true);
         })
 
         .withNativeFunction ("monitorSources", [this] (auto&, Completion done)

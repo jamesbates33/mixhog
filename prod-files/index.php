@@ -119,7 +119,7 @@ header('Cache-Control: no-cache');
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0e0f'/%3E%3Cg fill='%232dd4bf'%3E%3Crect x='6' y='14' width='4' height='12' rx='1'/%3E%3Crect x='14' y='6' width='4' height='20' rx='1'/%3E%3Crect x='22' y='10' width='4' height='16' rx='1'/%3E%3C/g%3E%3C/svg%3E">
 <?php endif; ?>
   <link rel="stylesheet" href="assets/css/fonts.css?v=37">
-  <link rel="stylesheet" href="assets/css/app.css?v=46">
+  <link rel="stylesheet" href="assets/css/app.css?v=50">
 </head>
 <body data-site="<?= $e($site) ?>" data-view="<?= $e($view) ?>" data-app-url="<?= $e($appUrl) ?>" data-contact="<?= $e($cfg['contact_email'] ?? 'mail@mixhog.app') ?>" data-turnstile="<?= $e($cfg['turnstile_site_key'] ?? '') ?>">
 
@@ -467,7 +467,7 @@ header('Cache-Control: no-cache');
     <!-- Analysis -->
     <div data-panel="analysis">
       <div class="card panel">
-        <h3>Monitoring <span class="h-right"><small>Changes what you hear, not what the meters measure</small><button class="help-btn" data-help="monitoring" aria-label="Help">?</button></span></h3>
+        <h3>Monitoring <span class="h-right"><small>Changes what you hear, not what the meters measure</small><button class="btn small" type="button" id="jump-report" title="Scroll down to the full-track report">Report ↓</button><button class="help-btn" data-help="monitoring" aria-label="Help">?</button></span></h3>
         <div class="monitor-grid">
           <div>
             <div class="ctl-label">Listen</div>
@@ -476,22 +476,28 @@ header('Cache-Control: no-cache');
             </div>
           </div>
           <div>
-            <div class="ctl-label">Solo band</div>
-            <div class="seg" id="solo-band"><button data-v="" class="on">Off</button></div>
-          </div>
-          <div>
             <div class="ctl-label">EQ view</div>
             <div class="seg" id="eq-view">
               <button data-v="sum" class="on">Stereo sum</button><button data-v="ms">Mid / Side</button>
             </div>
           </div>
-          <div>
+          <div class="target-ctl">
             <div class="ctl-label">Target curve</div>
             <div class="row" style="gap:12px;align-items:center;flex-wrap:nowrap">
               <label class="switch" style="flex:none"><input type="checkbox" id="show-target" checked> Overlay</label>
               <select class="text-in" id="target-select" style="flex:1 1 0;width:auto;padding:6px 8px;font-size:13px"><option value="altrock">Alt rock</option></select>
             </div>
           </div>
+          <div class="mon-break" aria-hidden="true"></div>
+          <div>
+            <div class="ctl-label">Solo band</div>
+            <div class="seg" id="solo-band"><button data-v="" class="on">Off</button></div>
+          </div>
+          <div>
+            <div class="ctl-label">Match band to target <button class="help-btn" data-help="match" aria-label="Help">?</button></div>
+            <div class="seg" id="match-band"><button data-v="" class="on">Off</button></div>
+          </div>
+          <p class="hint match-hint" id="match-hint" hidden></p>
         </div>
         <div class="row" style="margin-top:16px;align-items:center">
           <div class="grow">
@@ -510,10 +516,10 @@ header('Cache-Control: no-cache');
         <div class="card panel">
           <h3>Loudness <span class="h-right"><button class="btn small" id="meter-reset">Reset</button><button class="help-btn" data-help="loudness" aria-label="Help">?</button></span></h3>
           <div class="lufs-grid">
-            <div class="readout big"><div class="k">Short-term</div><div class="v" id="m-short">–</div></div>
-            <div class="readout big"><div class="k">Integrated</div><div class="v" id="m-int">–</div></div>
-            <div class="readout"><div class="k">Momentary</div><div class="v" id="m-mom">–</div></div>
-            <div class="readout"><div class="k">Peak (sample)</div><div class="v" id="m-peak">–</div></div>
+            <div class="readout big"><div class="k" data-term="Short-term">Short-term</div><div class="v" id="m-short">–</div></div>
+            <div class="readout big"><div class="k" data-term="Integrated">Integrated</div><div class="v" id="m-int">–</div></div>
+            <div class="readout"><div class="k" data-term="Momentary">Momentary</div><div class="v" id="m-mom">–</div></div>
+            <div class="readout"><div class="k" data-term="Peak (sample)">Peak (sample)</div><div class="v" id="m-peak">–</div></div>
           </div>
           <canvas class="meter" id="lufs-hist" style="height:90px;margin-top:10px"></canvas>
           <p class="hint" id="loud-hint">Alt rock masters usually land at −11 to −7 LUFS integrated. Spotify plays everything at −14.</p>
@@ -522,7 +528,7 @@ header('Cache-Control: no-cache');
           <h3>Stereo <span class="h-right"><button class="help-btn" data-help="stereo" aria-label="Help">?</button></span></h3>
           <canvas class="meter scope" id="scope"></canvas>
           <div class="bar-meter" style="margin-top:12px">
-            <div class="top"><span>Phase correlation</span><b id="corr-num">–</b></div>
+            <div class="top"><span data-term="Correlation">Phase correlation</span><b id="corr-num">–</b></div>
             <div class="track-bar"><div class="ok-zone" style="left:50%;right:0"></div><div class="centre"></div><div class="needle" id="corr-needle"></div></div>
             <div class="scale"><span>−1</span><span>0</span><span>+1</span></div>
           </div>
@@ -545,7 +551,7 @@ header('Cache-Control: no-cache');
             <div class="scale"><span>−12</span><span>0 dB</span><span>+12</span></div>
           </div>
           <div class="bar-meter">
-            <div class="top"><span>Low-end width (side &lt; 120 Hz)</span><b id="width-num">–</b></div>
+            <div class="top"><span data-term="Low-end side">Low-end width (side &lt; 120 Hz)</span><b id="width-num">–</b></div>
             <div class="track-bar"><div class="ok-zone" id="width-ok" style="left:0;width:40%"></div><div class="needle" id="width-needle" style="left:0"></div></div>
             <div class="scale"><span>−30 dB mono</span><span>0 dB wide</span></div>
           </div>
@@ -553,7 +559,7 @@ header('Cache-Control: no-cache');
         </div>
       </div>
 
-      <div class="card panel" style="margin-top:14px">
+      <div class="card panel" id="report-card" style="margin-top:14px;scroll-margin-top:12px">
         <h3>Full-track report <span class="h-right"><small id="report-for"></small><button class="help-btn" data-help="report" aria-label="Help">?</button></span></h3>
         <div class="report-actions">
           <div class="seg" id="report-src" title="Show the report for your mix or for the loaded reference"><button data-v="mix" class="on">Mix</button><button data-v="ref" disabled>Reference</button></div>
@@ -595,6 +601,8 @@ header('Cache-Control: no-cache');
         <h3>Album consistency <span class="h-right"><button class="btn small" id="album-run">Analyse missing / outdated</button><button class="help-btn" data-help="album" aria-label="Help">?</button></span></h3>
         <div class="progress" id="album-progress" hidden><i></i></div>
         <div id="album-result"><p class="hint">Loading saved analyses…</p></div>
+        <!-- parked here between redraws; album.js shows it in the Album tone heading -->
+        <div hidden id="album-target-home"><label class="album-target-pick">Target <select class="text-in" id="album-target" title="Target curve for the tonal balance chart (the same one Mix analysis uses)"></select></label></div>
       </div>
     </div>
 
@@ -926,14 +934,14 @@ header('Cache-Control: no-cache');
 <audio id="audio-track-2" preload="none"></audio>
 <audio id="audio-ref" preload="auto"></audio>
 
-<script src="assets/js/bands.js?v=38"></script>
-<script src="assets/js/report.js?v=37"></script>
-<script src="assets/js/live.js?v=37"></script>
+<script src="assets/js/bands.js?v=39"></script>
+<script src="assets/js/report.js?v=38"></script>
+<script src="assets/js/live.js?v=41"></script>
 <script src="assets/js/local-store.js?v=40"></script>
-<script src="assets/js/app.js?v=42"></script>
-<script src="assets/js/help.js?v=38"></script>
-<script src="assets/js/compare.js?v=37"></script>
-<script src="assets/js/album.js?v=37"></script>
+<script src="assets/js/app.js?v=46"></script>
+<script src="assets/js/help.js?v=41"></script>
+<script src="assets/js/compare.js?v=38"></script>
+<script src="assets/js/album.js?v=39"></script>
 <script src="assets/js/plugin-link.js?v=37"></script>
 <script src="assets/js/accounts.js?v=42"></script>
 <script src="assets/js/projects.js?v=41"></script>

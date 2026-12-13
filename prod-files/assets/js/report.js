@@ -50,6 +50,37 @@
   }
   J.ui = { $, $$, h, fmtTime, fmt, fmtSize, clamp, dbp, fmtSide, css, COLORS, loadColors, fitCanvas };
 
+  // ---- glossary: one place for what every measurement means. Hover text on labels (J.termTip,
+  // [data-term] elements) and the Help tab's glossary both read it, on the site and in the plugin.
+  const TERMS = [
+    { k: 'LUFS', name: 'Loudness Units relative to Full Scale', tip: 'Loudness the way ears hear it (ITU-R BS.1770). Streaming services turn every song to the same LUFS: Spotify and YouTube −14, Apple Music −16.' },
+    { k: 'LU', name: 'Loudness Unit', tip: 'A difference in loudness. 1 LU = 1 dB.' },
+    { k: 'Integrated', tip: 'Loudness of the whole song (so far, on the live meter), with the quiet parts gated out. The number streaming services normalise to.' },
+    { k: 'Short-term', tip: 'Loudness over the last 3 seconds. The one to watch while playing: choruses should read louder than verses.' },
+    { k: 'Momentary', tip: 'Loudness over the last 0.4 seconds. Jumpy, it follows individual hits.' },
+    { k: 'Max short-term', tip: 'The loudest 3-second stretch of the song, usually the biggest chorus.' },
+    { k: 'LRA', alias: ['Loudness range'], name: 'Loudness Range (EBU R128)', tip: 'How much the loudness moves between the quieter and louder parts of the song, in LU (short-term loudness, 10th to 95th percentile). Low (2–4 LU) = flat and squashed, rock masters often 4–8 LU, high = big dynamics.' },
+    { k: 'PLR', name: 'Peak-to-Loudness Ratio', tip: 'True peak minus integrated loudness, in dB: how far the transients poke above the average level. Around 6–7 dB = heavily limited, punchy rock masters 8–11 dB, 14+ = very dynamic.' },
+    { k: 'TP', alias: ['True peak', 'dBTP'], name: 'True peak (dBTP)', tip: 'The highest level including peaks between samples, which appear after conversion and MP3/AAC encoding. Keep masters at −1 dBTP or lower.' },
+    { k: 'dBFS', alias: ['Peak (sample)'], name: 'Decibels relative to Full Scale', tip: '0 dBFS is the loudest a digital sample can be. Sample peak = the highest sample value (true peak can read higher).' },
+    { k: 'Crest factor', tip: 'Sample peak minus RMS level, in dB, on the raw (unweighted) signal. Like PLR: higher = more punch and transients, lower = more compressed.' },
+    { k: 'Correlation', alias: ['Phase correlation'], tip: 'How alike left and right are, from −1 to +1. +1 = mono, around 0 = very wide, below 0 = out of phase, so parts cancel in mono. Keep it above +0.3.' },
+    { k: 'Low-end side', alias: ['Low-end side (<120 Hz)', 'Low-end width'], tip: 'Side (stereo) level below 120 Hz compared with the mid, in dB. More negative = more mono, tighter bass. Bass and kick usually want to be near mono.' },
+    { k: 'Clipping', alias: ['Overs'], tip: 'Overs = samples above 0 dBFS (possible in float files). Events = runs of 3 or more samples at full scale, a sign of hard clipping.' },
+    { k: 'Bounce', tip: 'The bounce number from the file name (b), or the upload version (v) when the file name has none. Only you see it.' },
+  ];
+  const termIndex = new Map();
+  TERMS.forEach((t) => [t.k, ...(t.alias || [])].forEach((n) => termIndex.set(n.toLowerCase(), t)));
+  J.TERMS = TERMS;
+  J.term = (label) => termIndex.get(String(label).replace(/\s*\(.*\)$/, '').trim().toLowerCase()) || termIndex.get(String(label).trim().toLowerCase()) || null;
+  // hover text for a label, e.g. "PLR: Peak-to-Loudness Ratio. True peak minus…"
+  J.termTip = (label) => { const t = J.term(label); return t ? (t.name ? `${t.k}: ${t.name}. ` : '') + t.tip : ''; };
+  // static labels marked data-term="…" (meters in the page) get their hover text once the page has loaded
+  const tipStatic = () => document.querySelectorAll('[data-term]').forEach((el) => { const tip = J.termTip(el.dataset.term); if (tip) { el.title = tip; el.classList.add('has-tip'); } });
+  if (typeof document !== 'undefined' && document.querySelectorAll) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tipStatic); else tipStatic();
+  }
+
   /**
    * Report + chart toolkit. ctx: { targetCurve() -> {db, tol, label, ref?}, detail() -> 3|6|12|24,
    *   selectSolo(id)? (adds "Solo" buttons to the resonance table) }
@@ -404,7 +435,8 @@
   }
 
   function stat(k, v, unit, cls) {
-    return h('div', { class: 'readout' }, h('div', { class: 'k', text: k }), h('div', { class: 'v' + (cls ? ' ' + cls : '') }, v, unit ? h('small', { text: unit }) : null));
+    const tip = J.termTip(k);
+    return h('div', { class: 'readout' }, h('div', { class: 'k' + (tip ? ' has-tip' : ''), text: k, title: tip || null }), h('div', { class: 'v' + (cls ? ' ' + cls : '') }, v, unit ? h('small', { text: unit }) : null));
   }
 
   // Compact, storable version of a full analysis (no spectrogram)
@@ -439,7 +471,7 @@
       let delta = a - b;
       if (Math.abs(delta) < 0.5 * Math.pow(10, -d)) delta = 0;
       const cls = !isFinite(delta) || Math.abs(delta) < 0.05 ? '' : goodDir === 0 ? 'chg' : (delta * goodDir > 0 ? 'better' : 'worse');
-      return h('span', { class: 'chip ' + cls }, label + ' ', h('b', { text: isFinite(delta) ? (delta > 0 ? '+' : '') + delta.toFixed(d) + unit : '–' }));
+      return h('span', { class: 'chip ' + cls, title: J.termTip(label) || null }, label + ' ', h('b', { text: isFinite(delta) ? (delta > 0 ? '+' : '') + delta.toFixed(d) + unit : '–' }));
     };
     const zones = zoneDeltas(r.bands, p.bands.map((b) => b.total));
     return h('div', { class: 'changes' },

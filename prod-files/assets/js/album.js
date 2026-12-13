@@ -32,6 +32,8 @@
   function render() {
     const box = $('#album-result');
     if (!box) return;
+    const pick = $('.album-target-pick');
+    if (pick) $('#album-target-home').append(pick);   // park the target picker before clearing
     box.innerHTML = '';
     const tracks = A.state.tracks;
     if (!tracks.length) { box.append(h('p', { class: 'hint', text: 'No tracks yet.' })); return; }
@@ -80,7 +82,7 @@
     });
 
     box.append(h('div', { class: 'table-scroll' }, h('table', { class: 'res album' },
-      h('thead', null, h('tr', null, h('th', { text: 'Track' }), h('th', { text: 'Bounce', title: 'Bounce number from the file name (b), or the upload version (v) when the file name has none' }), h('th', { text: 'LUFS' }), h('th', { text: 'TP', title: 'True peak of the uploaded MP3. Encoding raises it a little; the WAV master reads lower.' }), h('th', { text: 'PLR' }), h('th', { text: 'LRA' }), zoneHead)),
+      h('thead', null, h('tr', null, h('th', { text: 'Track' }), h('th', { text: 'Bounce', class: 'has-tip', title: J.termTip('Bounce') }), h('th', { text: 'LUFS', class: 'has-tip', title: J.termTip('Integrated') + ' (LUFS)' }), h('th', { text: 'TP', class: 'has-tip', title: J.termTip('TP') + ' Here: the uploaded MP3, which reads a little higher than the WAV master.' }), h('th', { text: 'PLR', class: 'has-tip', title: J.termTip('PLR') }), h('th', { text: 'LRA', class: 'has-tip', title: J.termTip('LRA') }), zoneHead)),
       tbody)));
     box.append(h('p', { class: 'hint', text: `Album median ${fmt(median)} LUFS. Zone columns show each track's tone vs the album average (dB), so the odd one out stands out. ⚠ = analysis is from an older version.` }));
 
@@ -108,6 +110,7 @@
     const setView = (v) => {
       view = v; try { localStorage.setItem('mixhog-album-view', v); } catch (e) { /* ignore */ }
       seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
+      if (pick) pick.hidden = v !== 'tonal';   // only the tonal chart uses the target
       sub.textContent = v === 'tonal'
         ? `Same chart as the report: level-matched 100 Hz–5 kHz against the target · ${A.DETAIL_LABEL[A.detail()]}`
         : `Each line is one track minus the album-average curve. Flat = sits right in the album. The average always includes every analysed track · ${A.DETAIL_LABEL[gridRes]}`;
@@ -122,7 +125,7 @@
     const shapes2 = specs.map((sp) => { const m = lvl(sp); return sp.total.map((v) => (v > -150 ? v - m : null)); });
     const grid = specs[0].f;
     const mean2 = grid.map((_, i) => { const v = shapes2.map((sh) => sh[i]).filter((x) => x != null); return v.length ? v.reduce((x, y2) => x + y2, 0) / v.length : null; });
-    box.append(h('h3', { style: 'margin-top:22px;flex-wrap:wrap;gap:10px' }, 'Album tone', seg), h('p', { class: 'hint', style: 'margin-top:4px' }, sub), picker, c);
+    box.append(h('h3', { style: 'margin-top:22px;flex-wrap:wrap;gap:10px' }, 'Album tone', h('span', { class: 'h-right' }, pick || '', seg)), h('p', { class: 'hint', style: 'margin-top:4px' }, sub), picker, c);
     if (coarse && A.detail() > 3) box.append(h('p', { class: 'hint', text: `${coarse} track${coarse === 1 ? ' was' : 's were'} analysed before the detail setting existed, so ${coarse === 1 ? 'it shows' : 'they show'} in 1/3 octaves. Use “Re-analyse all” above to see every track at ${A.DETAIL_LABEL[A.detail()]}.` }));
     const tonalDraw = (g, w, H, dpr) => A.drawTonalCurves(have.filter((r) => !hidden.has(r.t.id)).map((r) => ({
       spec: A.specOf(r.s.a.summary), color: PALETTE[r.i % PALETTE.length], width: 2, dots: have.filter((x) => !hidden.has(x.t.id)).length === 1,

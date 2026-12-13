@@ -81,6 +81,9 @@
     <div class="eq-wrap"><canvas class="eq" id="eq"></canvas></div>
     <div class="solo-row" title="Hear one frequency band only. The meters keep measuring the full signal."><span class="ctl-label">Solo band</span>
       <div class="seg" id="solo-band"><button data-v="" class="on">Off</button></div></div>
+    <div class="solo-row match-row" title="Hear a band pulled onto the target curve (level-matched). The meters keep measuring the full signal."><span class="ctl-label">Match to target</span>
+      <div class="seg" id="match-band"><button data-v="" class="on">Off</button></div></div>
+    <p class="hint match-hint" id="match-hint" hidden></p>
   </section>
 
   <nav class="tabs" id="tabs">
@@ -98,10 +101,10 @@
       <div class="card panel">
         <h3>Loudness <span class="h-right"><button class="btn small" id="meter-reset">Reset</button></span></h3>
         <div class="lufs-grid">
-          <div class="readout big"><div class="k">Short-term</div><div class="v" id="m-short">–</div></div>
-          <div class="readout big"><div class="k">Integrated</div><div class="v" id="m-int">–</div></div>
-          <div class="readout"><div class="k">Momentary</div><div class="v" id="m-mom">–</div></div>
-          <div class="readout"><div class="k">True peak</div><div class="v" id="m-tp">–</div></div>
+          <div class="readout big"><div class="k" data-term="Short-term">Short-term</div><div class="v" id="m-short">–</div></div>
+          <div class="readout big"><div class="k" data-term="Integrated">Integrated</div><div class="v" id="m-int">–</div></div>
+          <div class="readout"><div class="k" data-term="Momentary">Momentary</div><div class="v" id="m-mom">–</div></div>
+          <div class="readout"><div class="k" data-term="True peak">True peak</div><div class="v" id="m-tp">–</div></div>
         </div>
         <canvas class="meter" id="lufs-hist" style="height:90px;margin-top:10px"></canvas>
         <p class="hint">Integrated counts only while your DAW is playing. Reset before playing from the top.</p>
@@ -110,7 +113,7 @@
         <h3>Stereo</h3>
         <canvas class="meter scope" id="scope"></canvas>
         <div class="bar-meter" style="margin-top:12px">
-          <div class="top"><span>Phase correlation</span><b id="corr-num">–</b></div>
+          <div class="top"><span data-term="Correlation">Phase correlation</span><b id="corr-num">–</b></div>
           <div class="track-bar"><div class="ok-zone" style="left:50%;right:0"></div><div class="centre"></div><div class="needle" id="corr-needle"></div></div>
           <div class="scale"><span>−1</span><span>0</span><span>+1</span></div>
         </div>
@@ -133,7 +136,7 @@
           <div class="scale"><span>−12</span><span>0 dB</span><span>+12</span></div>
         </div>
         <div class="bar-meter">
-          <div class="top"><span>Low-end width (side &lt; 120 Hz)</span><b id="width-num">–</b></div>
+          <div class="top"><span data-term="Low-end side">Low-end width (side &lt; 120 Hz)</span><b id="width-num">–</b></div>
           <div class="track-bar"><div class="ok-zone" id="width-ok" style="left:0;width:40%"></div><div class="needle" id="width-needle" style="left:0"></div></div>
           <div class="scale"><span>−30 dB mono</span><span>0 dB wide</span></div>
         </div>

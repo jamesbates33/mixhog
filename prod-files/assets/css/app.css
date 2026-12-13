@@ -151,6 +151,10 @@ label.field .text-in { margin-top: 5px; font-size: 14px; color: var(--text); }
 .seg button { border: 0; background: transparent; padding: 5px 11px; border-radius: 7px; font-size: 12px; color: var(--muted); }
 .seg button:hover { color: var(--text); }
 .seg button.on { background: var(--card-2); color: var(--teal); box-shadow: inset 0 0 0 1px var(--line-2); }
+/* several selected side by side (multi-band solo / match) join into one block, like the range they make */
+.seg button.on:has(+ button.on) { border-top-right-radius: 0; border-bottom-right-radius: 0; box-shadow: inset 1px 0 0 var(--line-2), inset 0 1px 0 var(--line-2), inset 0 -1px 0 var(--line-2); }
+.seg button.on + button.on { border-top-left-radius: 0; border-bottom-left-radius: 0; box-shadow: inset -1px 0 0 var(--line-2), inset 0 1px 0 var(--line-2), inset 0 -1px 0 var(--line-2); }
+.seg button.on + button.on:has(+ button.on) { box-shadow: inset 0 1px 0 var(--line-2), inset 0 -1px 0 var(--line-2); }
 
 /* ------------------------------------------------------------ admin */
 .admin { margin-top: 28px; }
@@ -163,9 +167,18 @@ label.field .text-in { margin-top: 5px; font-size: 14px; color: var(--text); }
 .panel h3 small { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--faint); font-size: 12px; }
 .hint { color: var(--faint); font-size: 12px; margin: 8px 0 0; }
 
-.monitor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 22px; }
+/* controls size to their content and wrap: Listen · EQ view · Target, then Solo · Match, then the match readout */
+.monitor-grid { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 28px; }
+.monitor-grid > .target-ctl { flex: 1 1 260px; max-width: 420px; }
+.monitor-grid > .mon-break { flex-basis: 100%; height: 0; }
+.monitor-grid > .match-hint { flex-basis: 100%; margin: -4px 0 0; }
 /* long option names (references) must not widen the grid past the card */
 .monitor-grid > * { min-width: 0; }
+.has-tip { text-decoration: underline dotted; text-decoration-color: var(--faint); text-underline-offset: 3px; cursor: help; }
+.album-target-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--faint); text-transform: none; letter-spacing: 0; font-weight: 400; }
+.album-target-pick[hidden] { display: none; }
+.album-target-pick select { width: auto; padding: 4px 8px; font-size: 13px; }
+#match-hint { font-family: var(--mono, ui-monospace, monospace); }
 select.text-in { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .ctl-label { font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
 

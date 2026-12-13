@@ -20,6 +20,19 @@
 </ul>
 <p class="note">The bars are slow on purpose (about 0.2 s analysis window) so the low bands are accurate.</p>`,
     },
+    match: {
+      title: 'Match band to target',
+      html: `
+<p>Hear what your mix would sound like if one band sat on the target curve, before you touch an EQ in your DAW.</p>
+<ul>
+<li>Click one or more bands (the same ranges as Solo and the report's findings), or <b>All</b> for the whole spectrum. Click a band again to drop it, and <b>Off</b> to hear your mix as it is.</li>
+<li>MixHog compares your track with the target (a genre, or a <b>Ref:</b> target for a reference track) one 1/3 octave at a time and sets bell filters to close the gap, up to ±9 dB each.</li>
+<li>It uses the full-track report when there is one. Otherwise it uses everything that has played since the track started, so give it a few seconds.</li>
+<li>The level is matched, so a boost doesn't win just because it's louder.</li>
+<li>The line under the buttons lists the change per band. Those are the moves to try on your mix bus, or better, on the parts that live in that band.</li>
+<li>Like Solo, it changes what you hear only. The meters keep measuring your real mix.</li>
+</ul>`,
+    },
     monitoring: {
       title: 'Monitoring tools',
       html: `
@@ -30,7 +43,7 @@
 <li><b>Side only</b>: just the stereo difference (L−R). You should hear reverb, wide guitars and cymbals, and very little bass or kick. Bass in the side channel = loose low end.</li>
 </ul>
 <h4>Solo band</h4>
-<p>Plays only one frequency region (steep 24 dB/oct filters). This is the fastest way to find problems by ear:</p>
+<p>Plays only the frequency regions you pick (steep 24 dB/oct filters). Click bands to add or remove them, so you can hear e.g. Sub + Bass together, or Sub with Upper mids; <b>Off</b> clears them. This is the fastest way to find problems by ear:</p>
 <ul>
 <li><b>Sub (20–56)</b>: is it one controlled note, or a rumble that never stops?</li>
 <li><b>Bass (56–140)</b>: can you tell kick and bass apart, or is it one blob?</li>
@@ -174,15 +187,15 @@
 </ol>
 
 <h2>Glossary</h2>
+<p class="note">Measurements: hover any dotted-underlined label in the app to see these too.</p>
+<dl class="glossary" id="glossary-terms"></dl>
+<h4>Mixing terms</h4>
 <dl class="glossary">
-<dt>LUFS / LU</dt><dd>Loudness units, weighted to match how loud we perceive music. 1 LU = 1 dB.</dd>
-<dt>dBFS / dBTP</dt><dd>Level relative to digital full scale. TP = true peak, including peaks between samples.</dd>
 <dt>Mid / Side</dt><dd>Mid = what's the same in both speakers (centre). Side = what's different (stereo width).</dd>
 <dt>Masking</dt><dd>A louder sound hiding a quieter one at similar frequencies. The cause of “I can't hear the bass under the guitars”.</dd>
 <dt>Q</dt><dd>Width of an EQ bell. Q 0.7 ≈ 2 octaves wide (gentle), Q 4 ≈ 1/3 octave (narrow).</dd>
 <dt>Dynamic EQ</dt><dd>An EQ band that only cuts when triggered. With a sidechain it cuts one instrument only while another plays.</dd>
 <dt>HPF / LPF</dt><dd>High-pass (removes lows) / low-pass (removes highs) filter. The slope in dB/oct sets how steep it is.</dd>
-<dt>PLR</dt><dd>Peak-to-loudness ratio: how much transient headroom is left after limiting.</dd>
 </dl>
 
 <h2>Panel guides</h2>
@@ -211,6 +224,13 @@
   document.addEventListener('jambi:admin', () => {
     const page = $('#help-page');
     page.innerHTML = WORKFLOW;
+    const gl = $('#glossary-terms');
+    if (gl && window.JAMBI.TERMS) window.JAMBI.TERMS.forEach((t) => {
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = t.k + (t.alias && t.alias[0] && t.alias[0].toLowerCase() !== t.k.toLowerCase() ? ' / ' + t.alias[0] : '');
+      dd.textContent = (t.name ? t.name + '. ' : '') + t.tip;
+      gl.append(dt, dd);
+    });
     const links = page.querySelector('.help-links');
     Object.entries(T).forEach(([id, t]) => links.append(A.h('button', { class: 'btn small', 'data-help': id, type: 'button', text: t.title })));
   });

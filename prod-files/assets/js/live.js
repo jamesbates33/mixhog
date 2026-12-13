@@ -10,6 +10,70 @@
    * ctx: { R: makeReport() result, targetCurve(), detail(), playing() -> bool,
    *        msView() -> bool (EQ shows mid + side), showTarget() -> bool }
    */
+  // ======================================================================= band match preview
+  // "What would this band sound like on target?": bell filters at the 1/3-octave bands of a zone,
+  // fitted so the summed response equals target − mix there (and stays flat just outside), plus a
+  // level correction so the change isn't heard as simply louder. Monitoring only. The site (Web
+  // Audio peaking filters) and the plugin (jambi::MatchEq, the same RBJ peaking biquad) both run
+  // exactly these filters.
+  const MATCH_Q = Math.sqrt(Math.pow(2, 1 / 3)) / (Math.pow(2, 1 / 3) - 1);   // 1/3 octave ≈ 4.32
+  const MATCH_MAX = 9;        // dB per band, either way
+  const MATCH_FS = 48000;     // design rate for the fit (the response shape barely moves with fs)
+  // magnitude (dB) at f of an RBJ peaking filter (fc, Q, gain dB) at fs
+  function peakDb(f, fc, q, g, fs = MATCH_FS) {
+    if (!g) return 0;
+    const A = Math.pow(10, g / 40), w0 = 2 * Math.PI * Math.min(fc, fs * 0.49) / fs, al = Math.sin(w0) / (2 * q), c = Math.cos(w0);
+    const b0 = 1 + al * A, b1 = -2 * c, b2 = 1 - al * A, a0 = 1 + al / A, a1 = -2 * c, a2 = 1 - al / A;
+    const w = 2 * Math.PI * Math.min(f, fs * 0.49) / fs, cw = Math.cos(w), c2 = Math.cos(2 * w), sw = Math.sin(w), s2 = Math.sin(2 * w);
+    const nr = b0 + b1 * cw + b2 * c2, ni = -(b1 * sw + b2 * s2), dr = a0 + a1 * cw + a2 * c2, di = -(a1 * sw + a2 * s2);
+    return 10 * Math.log10((nr * nr + ni * ni) / (dr * dr + di * di));
+  }
+  /**
+   * meas: the mix's level per J.BANDS (dB, any absolute level); T: target curve ({db}); zones: a
+   * J.ZONES id, a list of them, or 'all'. Returns { filters: [{f, q, g}], comp (dB), bands: [{f, delta}] } or null.
+   */
+  J.matchEq = function (meas, T, zones) {
+    if (!meas || !T) return null;
+    const list = zones === 'all' ? J.ZONES : J.ZONES.filter((x) => [].concat(zones || []).includes(x.id));
+    if (!list.length) return null;
+    const z = { has: (f) => list.some((x) => f >= x.lo && f < x.hi) };
+    let s = 0, n = 0;   // align the target to the mix over 100 Hz – 5 kHz, like the report
+    J.BANDS.forEach((f, i) => { if (f >= 100 && f <= 5000 && meas[i] > -150 && T.db[i] > -150) { s += meas[i] - T.db[i]; n++; } });
+    const off = n ? s / n : 0;
+    const raw = J.BANDS.map((f, i) => (meas[i] > -150 && T.db[i] > -150 ? T.db[i] + off - meas[i] : 0));
+    const want = raw;   // both sources are already long averages (full track / since the track started)
+    const inZ = J.BANDS.map((f) => z.has(f));
+    const idx = J.BANDS.map((f, i) => i).filter((i) => inZ[i]);
+    if (!idx.length) return null;
+    const goal = J.BANDS.map((f, i) => (inZ[i] ? Math.max(-MATCH_MAX, Math.min(MATCH_MAX, want[i])) : 0));
+    // fit: filters at the zone's bands; check the response at those bands and one either side
+    const check = J.BANDS.map((f, i) => i).filter((i) => inZ[i] || inZ[i - 1] || inZ[i + 1]);
+    const g = idx.map((i) => goal[i]);
+    const resp = (k) => idx.reduce((acc, i, j) => acc + peakDb(J.BANDS[k], J.BANDS[i], MATCH_Q, g[j]), 0);
+    for (let it = 0; it < 12; it++) {
+      const err = check.map((k) => goal[k] - resp(k));
+      idx.forEach((i, j) => { g[j] = Math.max(-12, Math.min(12, g[j] + 0.6 * err[check.indexOf(i)])); });
+    }
+    const filters = idx.map((i, j) => ({ f: J.BANDS[i], q: MATCH_Q, g: Math.round(g[j] * 100) / 100 }));
+    // level: the power change of the whole mix through these filters, undone
+    let p0 = 0, p1 = 0;
+    J.BANDS.forEach((f, k) => {
+      if (!(meas[k] > -150)) return;
+      const p = Math.pow(10, meas[k] / 10);
+      p0 += p; p1 += p * Math.pow(10, filters.reduce((a, x) => a + peakDb(f, x.f, x.q, x.g), 0) / 10);
+    });
+    const comp = p0 > 0 ? -10 * Math.log10(p1 / p0) : 0;
+    return { filters, comp: Math.round(comp * 100) / 100, bands: idx.map((i) => ({ f: J.BANDS[i], delta: goal[i] })) };
+  };
+  // "63 Hz +3.1 · 80 Hz +2.0 …" for the hint under the buttons
+  J.matchPeakDb = peakDb;
+  J.matchText = function (m) {
+    if (!m) return '';
+    const hz = (f) => (f >= 1000 ? (f / 1000) + ' kHz' : f + ' Hz');
+    const sgn = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1);
+    return m.bands.map((b) => `${hz(b.f)} ${sgn(b.delta)}`).join(' · ') + ` dB (level ${sgn(m.comp)} dB)`;
+  };
+
   J.makeLive = function (ctx) {
     const R = ctx.R;
     const detail = () => ctx.detail();
@@ -56,6 +120,7 @@
       dTot: new Float64Array(NB).fill(-120), dMid: new Float64Array(NB).fill(-120), dSide: new Float64Array(NB).fill(-120), // ballistic dB
       peak: new Float64Array(NB).fill(-120), peakT: new Float64Array(NB),
       emaTot: new Float64Array(NB), emaMid: new Float64Array(NB), emaSide: new Float64Array(NB), emaTime: 0,
+      ltTot: new Float64Array(NB), ltTime: 0,   // long-term average since the last reset (band match)
     };
     let ranges = null, rangesKey = '';
     function bandRanges(binHz, nBins) {
@@ -131,18 +196,22 @@
           live.emaTot[i] += (live.tot[i] - live.emaTot[i]) * a;
           live.emaMid[i] += (live.mid[i] - live.emaMid[i]) * a;
           live.emaSide[i] += (live.side[i] - live.emaSide[i]) * a;
+          live.ltTot[i] += live.tot[i] * dt;
         }
       }
-      if (playing) live.emaTime += dt;
+      if (playing) { live.emaTime += dt; live.ltTime += dt; }
     }
 
     function reset() {
       live.emaTot.fill(0); live.emaMid.fill(0); live.emaSide.fill(0); live.emaTime = 0;
+      live.ltTot.fill(0); live.ltTime = 0;
       if (disp.ema.fill) disp.ema.fill(0);
     }
     function clearPeaks() { live.peak.fill(-120); if (disp.peak.fill) disp.peak.fill(-120); }
 
-    // ---- real-time EQ. opts: { showTarget, overlay: [{ spec, color, label }] (extra curves, level-matched) }
+    // ---- real-time EQ. opts: { showTarget, overlay: [{ spec, color, label }] (extra curves, level-matched),
+    //      match: J.matchEq() result (purple line = the average with the match applied),
+    //      solo: [{lo, hi}] (bars outside the soloed ranges are dimmed) }
     const EQ_MIN = -72, EQ_MAX = -6;
     function drawEQ(eqCanvas, opts = {}) {
       const { w, h: H, dpr } = fitCanvas(eqCanvas);
@@ -172,6 +241,8 @@
       grad.addColorStop(0.6, COLORS.teal);
       grad.addColorStop(1, '#99f6e4');
       const halfStep = Math.pow(2, 1 / (2 * D.res));
+      const solo = opts.solo && opts.solo.length ? opts.solo : null;
+      const heard = (f) => !solo || solo.some((r) => f >= r.lo && f < r.hi);
       if (D.res <= 6) {
         // bars
         for (let i = 0; i < n; i++) {
@@ -180,7 +251,9 @@
           const bw = Math.max(2, (xr - xl) * 0.68), x = (xl + xr) / 2 - bw / 2;
           const top = y(vals[i]);
           g.fillStyle = grad;
+          g.globalAlpha = heard(D.f[i]) ? 1 : 0.22;
           roundRectTop(g, x, top, bw, yb - top, Math.min(3 * dpr, bw / 2));
+          g.globalAlpha = 1;
           if (D.peak[i] > EQ_MIN + 1) { g.fillStyle = 'rgba(229,238,238,0.75)'; g.fillRect(x, y(D.peak[i]) - 1 * dpr, bw, 2 * dpr); }
         }
       } else {
@@ -190,6 +263,11 @@
         g.moveTo(X(D.f[idx[0]]), yb);
         idx.forEach((i) => g.lineTo(X(D.f[i]), y(vals[i])));
         g.lineTo(X(D.f[idx[idx.length - 1]]), yb); g.closePath(); g.fill();
+        if (solo) {   // dim what isn't soloed
+          g.fillStyle = 'rgba(10,14,15,0.7)';
+          const edges = [20, ...solo.flatMap((r) => [r.lo, r.hi]), 20000];
+          for (let k = 0; k < edges.length; k += 2) if (edges[k + 1] > edges[k]) g.fillRect(X(edges[k]), padT, X(edges[k + 1]) - X(edges[k]), ih);
+        }
         g.strokeStyle = '#99f6e4'; g.lineWidth = 1.5 * dpr;
         R.polyline(g, idx.map((i) => [X(D.f[i]), y(vals[i])]));
         g.strokeStyle = 'rgba(229,238,238,0.45)'; g.lineWidth = 1 * dpr;
@@ -224,13 +302,38 @@
         g.strokeStyle = COLORS.warn; g.lineWidth = 1.5 * dpr; line(meas);
         labels.unshift(`- - ${T.label} target   — 4 s average`);
         if (ms) labels.push('— side');
-      } else if (ms) {
+      }
+      // band match: the 4 s average as it sounds with the match applied, and the change shaded
+      if (opts.match && haveAvg) {
+        const m = opts.match, idx = [...Array(n).keys()].filter(inView);
+        const after = D.f.map((f, i) => meas[i] + m.filters.reduce((a, x) => a + J.matchPeakDb(f, x.f, x.q, x.g), 0) + m.comp);
+        const MATCH = '#f472b6';   // pink: apart from the teal bars, amber average and violet side line
+        g.fillStyle = 'rgba(244,114,182,0.16)'; g.beginPath();
+        idx.forEach((i, k) => (k ? g.lineTo(X(D.f[i]), y(after[i])) : g.moveTo(X(D.f[i]), y(after[i]))));
+        [...idx].reverse().forEach((i) => g.lineTo(X(D.f[i]), y(meas[i])));
+        g.closePath(); g.fill();
+        if (!opts.showTarget) { g.strokeStyle = COLORS.warn; g.lineWidth = 1.5 * dpr; line(meas); }
+        // dark halo under the line so it reads on top of bright bars
+        g.lineJoin = 'round';
+        g.strokeStyle = 'rgba(10,14,15,0.85)'; g.lineWidth = 4.5 * dpr; line(after);
+        g.strokeStyle = MATCH; g.lineWidth = 2.5 * dpr; line(after);
+        g.lineJoin = 'miter';
+        labels.push({ text: '— matched', color: MATCH });
+      }
+      if (!(opts.showTarget && haveAvg) && ms) {
         labels.push(D.res <= 6 ? 'bars = mid   line = side' : 'fill = mid   line = side');
       }
       if (labels.length) {
+        // right to left, so a label can carry its line's colour ({text, color})
         g.textAlign = 'right'; g.textBaseline = 'top'; g.font = `${10 * dpr}px ${css('--font')}`;
-        g.fillStyle = opts.showTarget && haveAvg ? COLORS.muted : COLORS.side;
-        g.fillText(labels.join('   '), w - padR - 4 * dpr, padT + 2 * dpr);
+        const base = opts.showTarget && haveAvg ? COLORS.muted : COLORS.side;
+        let x = w - padR - 4 * dpr;
+        [...labels].reverse().forEach((l) => {
+          const t = typeof l === 'string' ? l : l.text;
+          g.fillStyle = (typeof l === 'object' && l.color) || base;
+          g.fillText(t, x, padT + 2 * dpr);
+          x -= g.measureText(t + '   ').width;
+        });
       }
     }
 
@@ -353,6 +456,12 @@
       }
     }
 
-    return { meters, live, disp, dispFor, update, reset, clearPeaks, drawEQ, drawScope, drawLufsHist, updateReadouts, EQ_MIN, EQ_MAX };
+    // long-term level per band since the last reset (dB), or null before a few seconds have played
+    function longTermDb(minSec = 5) {
+      if (live.ltTime < minSec) return null;
+      return Array.from(live.ltTot, (p) => dbp(p / live.ltTime));
+    }
+
+    return { meters, live, disp, dispFor, update, reset, clearPeaks, drawEQ, drawScope, drawLufsHist, updateReadouts, longTermDb, EQ_MIN, EQ_MAX };
   };
 })();

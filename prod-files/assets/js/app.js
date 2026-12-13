@@ -318,11 +318,20 @@
       // ---- monitoring: band solo + stereo/mono/side matrix + volume
       this.dry = gain(1);
       this.solo = gain(0);
-      this.bus.connect(this.dry);
+      // band match preview (J.matchEq): one peaking bell per 1/3-octave band, 0 dB = untouched
+      this.match = J.BANDS.map((f) => { const b = ctx.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = Math.min(f, ctx.sampleRate * 0.49); b.gain.value = 0; return b; });
+      this.matchLevel = gain(1);
+      let mNode = this.bus;
+      this.match.forEach((b) => { mNode.connect(b); mNode = b; });
+      mNode.connect(this.matchLevel);
+      this.matchLevel.connect(this.dry);
       const bq = (type) => { const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = Math.SQRT1_2; return f; };
-      this.hp = [bq('highpass'), bq('highpass')];
-      this.lp = [bq('lowpass'), bq('lowpass')];
-      this.bus.connect(this.hp[0]).connect(this.hp[1]).connect(this.lp[0]).connect(this.lp[1]).connect(this.solo);
+      // band solo: up to J.SOLO_RUNS ranges side by side, each HP+HP+LP+LP into its own on/off gain
+      this.soloChains = Array.from({ length: J.SOLO_RUNS }, () => {
+        const c = { hp: [bq('highpass'), bq('highpass')], lp: [bq('lowpass'), bq('lowpass')], g: gain(0) };
+        this.matchLevel.connect(c.hp[0]).connect(c.hp[1]).connect(c.lp[0]).connect(c.lp[1]).connect(c.g).connect(this.solo);
+        return c;
+      });
       const mon = gain(1);
       this.dry.connect(mon); this.solo.connect(mon);
       const sp2 = ctx.createChannelSplitter(2);
@@ -386,14 +395,34 @@
       this.ramp(this.mx.LL.gain, m[0]); this.ramp(this.mx.RL.gain, m[1]);
       this.ramp(this.mx.LR.gain, m[2]); this.ramp(this.mx.RR.gain, m[3]);
     },
-    setSolo(band) {
-      this.soloBand = band;
+    // runs: [{lo, hi}] (J.soloRuns), or null / [] = off
+    setSolo(runs) {
+      runs = (runs || []).slice(0, J.SOLO_RUNS);
+      this.soloBand = runs.length ? runs : null;
       if (!this.ctx) return;
-      if (!band) { this.ramp(this.dry.gain, 1); this.ramp(this.solo.gain, 0); return; }
-      const nyq = this.ctx.sampleRate / 2;
-      this.hp.forEach((f) => f.frequency.setValueAtTime(band.lo, this.ctx.currentTime));
-      this.lp.forEach((f) => f.frequency.setValueAtTime(Math.min(band.hi, nyq * 0.95), this.ctx.currentTime));
+      if (!runs.length) { this.ramp(this.dry.gain, 1); this.ramp(this.solo.gain, 0); return; }
+      const nyq = this.ctx.sampleRate / 2, t = this.ctx.currentTime;
+      this.soloChains.forEach((c, i) => {
+        const r = runs[i];
+        if (r) {
+          c.hp.forEach((f) => f.frequency.setValueAtTime(r.lo, t));
+          c.lp.forEach((f) => f.frequency.setValueAtTime(Math.min(r.hi, nyq * 0.95), t));
+        }
+        this.ramp(c.g.gain, r ? 1 : 0);
+      });
       this.ramp(this.dry.gain, 0); this.ramp(this.solo.gain, 1);
+    },
+    // m: J.matchEq() result or null (off). Gains glide over ~0.15 s so updates don't click.
+    setMatch(m) {
+      this.matchM = m && state.ab !== 'ref' ? m : null;   // for the live EQ's purple line
+      if (!this.ctx || !this.match) return;
+      const t = this.ctx.currentTime;
+      this.match.forEach((b, i) => {
+        const x = m && m.filters.find((y) => y.f === J.BANDS[i]);
+        if (x) b.Q.setValueAtTime(x.q, t);
+        b.gain.setTargetAtTime(x ? x.g : 0, t, 0.05);
+      });
+      this.matchLevel.gain.setTargetAtTime(m ? Math.pow(10, m.comp / 20) : 1, t, 0.05);
     },
     setRefGain(v) { if (this.refGain) this.ramp(this.refGain.gain, v); },
     decodeCtx() {
@@ -440,7 +469,7 @@
   }
   const resetLive = () => Lv.reset();
   const eqCanvas = $('#eq');
-  const drawEQ = () => Lv.drawEQ(eqCanvas, { showTarget: state.admin && state.showTarget });
+  const drawEQ = () => Lv.drawEQ(eqCanvas, { showTarget: state.admin && state.showTarget, match: engine.matchM, solo: engine.soloBand });
   const scope = $('#scope');
   function drawScope() {
     if (!engine.ctx) return;
@@ -453,7 +482,7 @@
   const updateReadouts = () => Lv.updateReadouts();
 
   // ======================================================================= main loop
-  let lastT = performance.now(), lastReadout = 0, lastSpectro = 0;
+  let lastT = performance.now(), lastReadout = 0, lastSpectro = 0, lastMatchEq = 0;
   function frame(t) {
     const dt = Math.min(0.1, (t - lastT) / 1000);
     lastT = t;
@@ -465,6 +494,7 @@
       if (t - lastReadout > 100) { lastReadout = t; updateReadouts(); drawLufsHist(); }
     }
     if (state.admin && t - lastSpectro > 66) { lastSpectro = t; drawPlayheads(); }
+    if (state.matchZone && t - lastMatchEq > 1000) { lastMatchEq = t; updateBandMatch(); }
     gaplessTick();
     updateSeekUI();
     drawWave();
@@ -530,7 +560,7 @@
     updateNow();
     renderLyrics();
     waveDirty = true;
-    if (state.admin) { renderReportFor(); maybeAutoMatch(); }
+    if (state.admin) { renderReportFor(); maybeAutoMatch(); if (state.matchZone) updateBandMatch(); }
     document.dispatchEvent(new CustomEvent('jambi:trackchange'));
   }
 
@@ -1019,23 +1049,33 @@
         $('#report-for').textContent = trackLabel(state.current) + ' · ' + verLabel(t);
         renderReport(state.analysis.get(key), $('#report'), mainReportOpts(t));
       }
-    } else if (state.reportKey !== null) {
-      state.reportKey = null;
-      $('#report').innerHTML = ''; $('#report-for').textContent = '';
+    } else {
+      if (state.reportKey !== null) {
+        state.reportKey = null;
+        $('#report').innerHTML = ''; $('#report-for').textContent = '';
+      }
+      // no report for this track yet: make it now (MP3 bounces take a few seconds)
+      if (t.url && state.tab === 'analysis' && !autoFailed.has(key)) runAnalysis({ auto: true });
     }
   }
+  const autoFailed = new Set();   // tracks whose automatic analysis failed (don't retry in a loop)
 
-  async function runAnalysis() {
+  let analysing = null;
+  async function runAnalysis(opt) {
+    const auto = !!(opt && opt.auto);
     const t = state.tracks[state.current];
     if (!t) return;
-    if (state.reportSrc !== 'mix') setReportSrc('mix');
+    if (analysing === t.url) return;                 // already on it
+    if (!auto && state.reportSrc !== 'mix') setReportSrc('mix');
+    analysing = t.url;
     const btn = $('#analyse-btn'), st = $('#analyse-status'), pr = $('#analyse-progress');
-    btn.disabled = true; pr.hidden = false; st.textContent = 'Analysing…';
+    btn.disabled = true; pr.hidden = false; st.textContent = `Analysing “${t.title}”…`;
     const started = performance.now();
     try {
-      const r = await analyseTrack(t, (p) => { pr.firstElementChild.style.width = (p * 100).toFixed(0) + '%'; });
+      const r = await analyseTrack(t, (p) => { if (analysing === t.url) pr.firstElementChild.style.width = (p * 100).toFixed(0) + '%'; });
       if (!savedLoaded) await loadSaved();
-      await saveAnalysis(t, r);
+      if (!(saved.get(t.id) || []).some((a) => a.version === t.version)) await saveAnalysis(t, r);
+      if (state.tracks[state.current] !== t || state.reportSrc !== 'mix') { st.textContent = ''; return; }   // moved on meanwhile
       state.reportKey = 'track:' + t.url;
       $('#report-for').textContent = trackLabel(state.tracks.indexOf(t)) + ' · ' + verLabel(t);
       renderReport(r, $('#report'), mainReportOpts(t));
@@ -1043,11 +1083,16 @@
       applyRefGain();
     } catch (e) {
       st.textContent = '';
+      if (auto) autoFailed.add('track:' + t.url);
       toast('Analysis failed: ' + e.message, true);
     } finally {
+      if (analysing === t.url) analysing = null;
       btn.disabled = false; pr.hidden = true; pr.firstElementChild.style.width = '0';
+      // the track changed while this one ran: start on the new one
+      if (state.admin && state.tracks[state.current] && state.tracks[state.current] !== t) renderReportFor();
     }
   }
+  const jumpToReport = () => $('#report-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   // ======================================================================= reference A/B
   const refBlobs = new Map(); // refId -> objectURL
@@ -1142,6 +1187,7 @@
     $$('#ab-switch button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
     meters.reset(); resetLive();
     updateNow(); updatePlayState();
+    if (state.matchZone) updateBandMatch();
     if (wasPlaying && autoplay) play();
   }
 
@@ -1162,6 +1208,9 @@
     sel.value = J.isGenre(cur) || state.refs.some((r) => String(r.id) === cur) ? cur : 'altrock';
     state.target = sel.value;
     if (J.isGenre(state.target)) state.lastGenre = state.target;
+    const alb = $('#album-target');
+    alb.innerHTML = sel.innerHTML;
+    alb.value = sel.value;
     updateLoudHint();
   }
 
@@ -1176,31 +1225,71 @@
     });
   }
 
-  // Solo an arbitrary frequency range (used by stems "listen in band")
-  function soloRange(lo, hi) {
-    $$('#solo-band button').forEach((x) => x.classList.toggle('on', false));
-    const band = lo ? { lo, hi } : null;
-    engine.soloBand = band;
-    engine.setSolo(band);
-    if (!band) $$('#solo-band button').forEach((x) => x.classList.toggle('on', x.dataset.v === ''));
+  // ---- band match preview: hear a band (or everything) pulled onto the target curve
+  function updateBandMatch() {
+    const hint = $('#match-hint');
+    const zone = state.matchZone;
+    if (!zone) { engine.setMatch(null); hint.hidden = true; return; }
+    hint.hidden = false;
+    if (state.ab === 'ref') { engine.setMatch(null); hint.textContent = 'Match is off while you listen to the reference.'; return; }
+    const T = targetCurve();
+    if (!J.isGenre(state.target) && !T.ref) { engine.setMatch(null); hint.textContent = 'The reference is still being analysed…'; return; }
+    const t = state.tracks[state.current];
+    const full = t && t.url && state.analysis.get('track:' + t.url);
+    const meas = full ? full.bands.map((b) => b.total) : Lv.longTermDb(5);
+    if (!meas) { engine.setMatch(null); hint.textContent = 'Listening… play a few seconds of the song and the match starts.'; return; }
+    const m = J.matchEq(meas, T, zone);
+    engine.setMatch(m);
+    const name = zone.length === J.ZONES.length ? 'Every band' : zone.map((id) => J.ZONES.find((z) => z.id === id).name).join(' + ');
+    hint.textContent = `${name} → ${T.label === 'reference' ? 'the reference' : T.label}: ${J.matchText(m)}. From ${full ? 'the full-track report' : 'what has played so far'}.`;
+  }
+  // Match band buttons: each band toggles, All picks every band, Off clears
+  const matchSet = new Set();
+  function selectMatch(v) {
+    if (!v) matchSet.clear();
+    else if (v === 'all') { if (matchSet.size === J.ZONES.length) matchSet.clear(); else J.ZONES.forEach((z) => matchSet.add(z.id)); }
+    else if (matchSet.has(v)) matchSet.delete(v); else matchSet.add(v);
+    state.matchZone = matchSet.size ? J.ZONES.filter((z) => matchSet.has(z.id)).map((z) => z.id) : null;
+    const all = matchSet.size === J.ZONES.length;
+    $$('#match-band button').forEach((x) => x.classList.toggle('on', x.dataset.v === '' ? !matchSet.size : x.dataset.v === 'all' ? all : !all && matchSet.has(x.dataset.v)));
+    if (state.matchZone && engine.ctx == null) engine.ensure();
+    updateBandMatch();
   }
 
-  function selectSolo(idv) {
-    $$('#solo-band button').forEach((x) => x.classList.toggle('on', x.dataset.v === idv));
-    engine.setSolo(J.SOLO_BANDS.find((b) => b.id === idv) || null);
-    if (!engine.ctx) engine.soloBand = J.SOLO_BANDS.find((b) => b.id === idv) || null;
+  // Solo an arbitrary frequency range (used by stems "listen in band")
+  const soloSet = new Set();
+  function soloRange(lo, hi) {
+    soloSet.clear();
+    $$('#solo-band button').forEach((x) => x.classList.toggle('on', !lo && x.dataset.v === ''));
+    engine.setSolo(lo ? [{ lo, hi }] : null);
+  }
+  function applySolo() {
+    $$('#solo-band button').forEach((x) => x.classList.toggle('on', x.dataset.v === '' ? !soloSet.size : soloSet.has(x.dataset.v)));
+    engine.setSolo(J.soloRuns([...soloSet]));
+  }
+  // just this band ('' = off): the report's Solo buttons
+  function selectSolo(idv) { soloSet.clear(); if (idv) soloSet.add(idv); applySolo(); }
+  // the Solo band buttons: each band toggles, Off clears
+  function toggleSolo(idv) {
+    if (!idv) soloSet.clear(); else if (soloSet.has(idv)) soloSet.delete(idv); else soloSet.add(idv);
+    applySolo();
   }
 
   function initAdminControls() {
     const solo = $('#solo-band');
     J.SOLO_BANDS.forEach((b) => solo.append(h('button', { 'data-v': b.id, text: b.label, title: `${b.lo}–${b.hi} Hz` })));
-    solo.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) selectSolo(b.dataset.v); });
+    solo.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) toggleSolo(b.dataset.v); });
+    const mb = $('#match-band');
+    J.ZONES.forEach((z) => mb.append(h('button', { 'data-v': z.id, text: z.name, title: `Pull ${z.lo}–${Math.min(z.hi, 20000)} Hz onto the target` })));
+    mb.append(h('button', { 'data-v': 'all', text: 'All', title: 'Pull the whole spectrum onto the target' }));
+    mb.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) selectMatch(b.dataset.v); });
     segControl('listen-mode', (v) => { engine.listen = v; engine.setListen(v); });
     segControl('eq-view', (v) => { state.eqView = v; Lv.clearPeaks(); });
     $('#ab-switch').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setAB(b.dataset.v); });
     $('#show-target').addEventListener('change', (e) => { state.showTarget = e.target.checked; });
     $('#target-select').addEventListener('change', async (e) => {
       state.target = e.target.value;
+      $('#album-target').value = state.target;
       if (J.isGenre(state.target)) try { localStorage.setItem('mixhog-target', state.target); } catch (err) {}
       if (J.isGenre(state.target)) state.lastGenre = state.target;
       updateLoudHint();
@@ -1210,18 +1299,27 @@
         $('#ref-select').value = state.target;
       }
       state.reportKey = null; renderReportFor();
+      if (state.matchZone) updateBandMatch();
       document.dispatchEvent(new CustomEvent('jambi:target'));
     });
     $('#ref-select').addEventListener('change', (e) => loadRef(e.target.value));
     $('#loud-match').addEventListener('change', () => { maybeAutoMatch(); applyRefGain(); });
     $('#meter-reset').addEventListener('click', () => { meters.reset(); resetLive(); });
-    $('#analyse-btn').addEventListener('click', runAnalysis);
+    $('#analyse-btn').addEventListener('click', () => runAnalysis());
+    $('#jump-report').addEventListener('click', jumpToReport);
+    // the Album tab's own target picker drives the main one
+    $('#album-target').addEventListener('change', (e) => {
+      const main = $('#target-select');
+      main.value = e.target.value;
+      main.dispatchEvent(new Event('change'));
+    });
     $('#admin-tabs').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
       state.tab = b.dataset.tab;
       $$('#admin-tabs button').forEach((x) => x.classList.toggle('on', x === b));
       $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== state.tab; });
+      if (state.tab === 'analysis') renderReportFor();
       requestAnimationFrame(() => chartDraws.forEach((fn) => fn()));
       document.dispatchEvent(new CustomEvent('jambi:tab', { detail: state.tab }));
       if (state.tab === 'album') ping('album_view');
@@ -1325,6 +1423,28 @@
       return out;
     }
 
+    // analyse a just-uploaded bounce from the file in hand (no download) and save the summary
+    async function analyseUpload(id, file, status, okText) {
+      const t = state.tracks.find((x) => x.id === id);
+      if (!t || !t.url) return;
+      const key = 'track:' + t.url;
+      if (status) status.textContent = okText + ' · analysing…';
+      try {
+        let job = pending.get(key);
+        if (!job && !state.analysis.has(key)) {
+          job = analyseArrayBuffer(await file.arrayBuffer()).then((r) => { state.analysis.set(key, r); return r; }).finally(() => pending.delete(key));
+          pending.set(key, job);
+        }
+        const r = job ? await job : state.analysis.get(key);
+        if (!savedLoaded) await loadSaved();
+        if (!(saved.get(t.id) || []).some((a) => a.version === t.version)) await saveAnalysis(t, r);
+        if (status) status.textContent = okText + ' · analysed';
+        if (state.tracks[state.current] === t) renderReportFor();
+      } catch (e) {
+        if (status) status.textContent = okText + ' · analysis failed: ' + e.message;
+      }
+    }
+
     async function uploadItem(it, onP) {
       const replaceId = it.action.startsWith('replace:') ? Number(it.action.slice(8)) : null;
       const extra = { bounce: it.bounce != null ? String(it.bounce) : '', duration: await fileDuration(it.file), waveform: await peaksFromBlob(it.file) };
@@ -1356,16 +1476,18 @@
       if (todo.some((it) => it.action === 'new' && !it.title)) return toast('Every new track needs a title', true);
       const btn = addForm.querySelector('button[type=submit]'), pr = $('#add-progress');
       btn.disabled = true; pr.hidden = false;
-      const pins = new Map();
-      let done = 0, failed = 0;
+      const pins = new Map(), analysed = [];
+      let done = 0, failed = 0, lastAdded = null;
       for (const [k, it] of todo.entries()) {
         if (it.status) it.status.textContent = (state.local || state.deviceAudio) ? 'Saving…' : 'Uploading…';
         try {
           const r = await uploadItem(it, (t, p) => { pr.firstElementChild.style.width = ((k + p) / todo.length * 100).toFixed(0) + '%'; if (it.status) it.status.textContent = statusText(t, p); });
           setTracks(r.tracks);
           if (r.id && it.num) pins.set(r.id, it.num);
-          if (it.status) it.status.textContent = it.action === 'new' ? '✓ added' : '✓ replaced';
+          const okText = it.action === 'new' ? '✓ added' : '✓ replaced';
+          if (it.status) it.status.textContent = okText;
           done++;
+          if (r.id) { lastAdded = r.id; analysed.push(analyseUpload(r.id, it.file, it.status, okText)); }
         } catch (err) {
           failed++;
           if (it.status) it.status.textContent = '✗ ' + err.message; else toast(err.message, true);
@@ -1381,6 +1503,18 @@
       }
       btn.disabled = false; pr.hidden = true; pr.firstElementChild.style.width = '0';
       if (done) ping('tracks_added', { n: done });
+      // one track: open its report in Mix analysis (the analysis may still be finishing)
+      if (done === 1 && lastAdded) {
+        const i = state.tracks.findIndex((t) => t.id === lastAdded);
+        if (i >= 0) {
+          if (state.reportSrc !== 'mix') setReportSrc('mix');
+          if (i !== state.current) loadTrack(i, false); else renderReportFor();
+          $('#admin-tabs button[data-tab=analysis]').click();
+          setTimeout(jumpToReport, 300);   // after the tab switch has laid out
+        }
+      } else if (done > 1) {
+        Promise.allSettled(analysed).then(() => toast(`${done} tracks analysed. The Album tab compares them.`));
+      }
       if (!failed) {
         toast(todo.length === 1 ? `Added “${todo[0].title}”` : `${done} tracks ${(state.local || state.deviceAudio) ? 'added' : 'uploaded'}${pins.size ? ' and ordered by track number' : ''}`);
         resetAdd();

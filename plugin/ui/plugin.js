@@ -128,11 +128,13 @@
     updateNow(f);
   }
 
-  let lastReadout = 0, lastMatch = 0;
+  let lastReadout = 0, lastMatch = 0, lastBandMatch = 0;
   function loop(t) {
     poll();
     Lv.drawEQ($('#eq'), {
       showTarget: S.showTarget,
+      match: st.matchM,
+      solo: st.soloRuns,
       overlay: S.refOverlay && st.refR ? [{ spec: R.specOf(st.refR), color: COLORS().side, label: '··· reference' }] : [],
     });
     if (S.tab === 'live') {
@@ -140,6 +142,7 @@
       if (t - lastReadout > 100) { lastReadout = t; Lv.updateReadouts(); Lv.drawLufsHist($('#lufs-hist')); }
     }
     if (t - lastMatch > 500) { lastMatch = t; applyMatch(); }
+    if (st.matchZone && t - lastBandMatch > 1000) { lastBandMatch = t; updateBandMatch(); }
     requestAnimationFrame(loop);
   }
   const COLORS = () => J.ui.COLORS;
@@ -432,7 +435,7 @@
         zd.map((z) => h('td', { class: 'mono' + (Math.abs(z.d) > 2.5 ? ' chg' : ''), text: fmt(z.d, 2, true) }))));
     });
     box.append(h('div', { class: 'table-scroll' }, h('table', { class: 'res album' },
-      h('thead', null, h('tr', null, h('th', { text: 'Track' }), h('th', { text: 'Bounce', title: 'Bounce number from the file name (b), or the upload version (v) when the file name has none' }), h('th', { text: 'LUFS' }), h('th', { text: 'TP', title: 'This mix: the lossless capture. Other tracks: their uploaded MP3s, which read a little higher.' }), h('th', { text: 'PLR' }), h('th', { text: 'LRA' }), J.ZONES.map((z) => h('th', { text: z.name, title: `${z.lo}–${z.hi} Hz vs the album average` })))),
+      h('thead', null, h('tr', null, h('th', { text: 'Track' }), h('th', { text: 'Bounce', class: 'has-tip', title: J.termTip('Bounce') }), h('th', { text: 'LUFS', class: 'has-tip', title: J.termTip('Integrated') + ' (LUFS)' }), h('th', { text: 'TP', class: 'has-tip', title: J.termTip('TP') + ' This mix: the lossless capture. Other tracks: their uploaded MP3s, which read a little higher.' }), h('th', { text: 'PLR', class: 'has-tip', title: J.termTip('PLR') }), h('th', { text: 'LRA', class: 'has-tip', title: J.termTip('LRA') }), J.ZONES.map((z) => h('th', { text: z.name, title: `${z.lo}–${z.hi} Hz vs the album average` })))),
       tbody)));
     box.append(h('p', { class: 'hint', text: `Album median ${fmt(median)} LUFS (other tracks). Zone columns are each track's tone vs the album average in dB, the same as the site's Album tab, with this mix in its place.` }));
 
@@ -519,12 +522,30 @@
       if (J.isGenre(S.target)) S.genre = S.target;
       saveSettings(); refOptions(); renderReportFor(); renderAlbum();
     });
+    // Solo band: each band toggles (several at once), Off clears
+    const soloSet = new Set();
     $('#solo-band').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      $$('#solo-band button').forEach((x) => x.classList.toggle('on', x === b));
-      const band = J.SOLO_BANDS.find((x) => x.id === b.dataset.v);
-      call('setSolo', band ? band.lo : 0, band ? band.hi : 0).then(routed);
+      const v = b.dataset.v;
+      if (!v) soloSet.clear(); else if (soloSet.has(v)) soloSet.delete(v); else soloSet.add(v);
+      $$('#solo-band button').forEach((x) => x.classList.toggle('on', x.dataset.v === '' ? !soloSet.size : soloSet.has(x.dataset.v)));
+      st.soloRuns = J.soloRuns([...soloSet]);
+      call('setSolo', st.soloRuns.flatMap((r) => [r.lo, r.hi])).then(routed);
+    });
+    // Match to target: each band toggles, All picks every band, Off clears
+    const matchSet = new Set();
+    $('#match-band').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const v = b.dataset.v;
+      if (!v) matchSet.clear();
+      else if (v === 'all') { if (matchSet.size === J.ZONES.length) matchSet.clear(); else J.ZONES.forEach((z) => matchSet.add(z.id)); }
+      else if (matchSet.has(v)) matchSet.delete(v); else matchSet.add(v);
+      const all = matchSet.size === J.ZONES.length;
+      $$('#match-band button').forEach((x) => x.classList.toggle('on', x.dataset.v === '' ? !matchSet.size : x.dataset.v === 'all' ? all : !all && matchSet.has(x.dataset.v)));
+      st.matchZone = matchSet.size ? J.ZONES.filter((z) => matchSet.has(z.id)).map((z) => z.id) : null;
+      updateBandMatch();
     });
     $('#mon-src').addEventListener('change', (e) => setSource(e.target.value));
 
@@ -586,6 +607,25 @@
     document.body.classList.toggle('loopback', !!r.current);
     document.body.classList.toggle('can-route', !!r.current && !!r.canRoute);
   }
+  // ---- band match preview (J.matchEq in live.js, the same filters as the site)
+  function updateBandMatch() {
+    const hint = $('#match-hint'), zone = st.matchZone;
+    const off = (text) => { st.matchM = null; call('setMatch').then(routed); hint.hidden = !text; hint.textContent = text || ''; };
+    if (!zone) return off('');
+    if (st.monitor === 'ref') return off('Match is off while you listen to the reference.');
+    const T = targetCurve();
+    const meas = Lv.longTermDb(5);
+    if (!meas) return off('Listening… play a few seconds and the match starts. Reset on the Meters tab starts it over.');
+    const m = J.matchEq(meas, T, zone);
+    if (!m) return off('');
+    const gains = J.BANDS.map((f) => { const x = m.filters.find((y) => y.f === f); return x ? x.g : 0; });
+    st.matchM = m;
+    call('setMatch', gains, m.filters[0].q, m.comp).then(routed);
+    const name = zone.length === J.ZONES.length ? 'Every band' : zone.map((id) => J.ZONES.find((z) => z.id === id).name).join(' + ');
+    hint.hidden = false;
+    hint.textContent = `${name} → ${T.label === 'reference' ? 'the reference' : T.label}: ${J.matchText(m)}. From what has played since the last reset.`;
+  }
+
   // result of setSolo / setListen while monitoring an output (Linux routes the audio)
   function routed(r) {
     if (r && typeof r === 'object' && r.error) toast(r.error, true);
@@ -603,6 +643,8 @@
     fillTargets();
     if (!J.isGenre(S.genre)) S.genre = 'altrock';
     $('#solo-band').append(...J.SOLO_BANDS.map((b) => h('button', { 'data-v': b.id, text: b.label, title: `${b.lo}–${b.hi} Hz` })));
+    $('#match-band').append(...J.ZONES.map((z) => h('button', { 'data-v': z.id, text: z.name, title: `Pull ${z.lo}–${Math.min(z.hi, 20000)} Hz onto the target` })),
+      h('button', { 'data-v': 'all', text: 'All', title: 'Pull the whole spectrum onto the target' }));
     st.standalone = !!info.standalone;
     // Windows standalone: analysis only. Hearing a band needs the audio routed through the app,
     // which Windows can't do without a virtual audio driver.

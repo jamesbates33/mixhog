@@ -106,6 +106,20 @@
   // Listening solo bands: exactly the zones the low-end dials and the report use, so what you
   // solo is what a finding talks about (site Solo buttons and the plugin's Solo band)
   const SOLO_BANDS = ZONES.map((z) => ({ id: z.id, label: z.name, lo: z.lo, hi: Math.min(z.hi, 20000) }));
+  // Several solo bands at once: neighbouring bands merge into one range (so one band, or a run of
+  // them, is a single HP/LP pair); separate runs play side by side. At most SOLO_RUNS runs (7 bands
+  // can only make 4). Returns [{lo, hi}] low to high.
+  const SOLO_RUNS = 4;
+  function soloRuns(ids) {
+    const set = new Set(ids || []);
+    const runs = [];
+    SOLO_BANDS.forEach((b) => {
+      if (!set.has(b.id)) return;
+      const last = runs[runs.length - 1];
+      if (last && last.hi === b.lo) last.hi = b.hi; else runs.push({ lo: b.lo, hi: b.hi });
+    });
+    return runs.slice(0, SOLO_RUNS);
+  }
 
   // Streaming platform loudness normalisation targets (integrated LUFS)
   const PLATFORMS = [
@@ -223,7 +237,7 @@
   }
 
   root.JAMBI = {
-    BANDS, bandEdges, ALT_ROCK_TARGET, GENRES, GENRE_GROUPS, isGenre, genre, genreTarget, TOLERANCE, ZONES, zoneFor, SOLO_BANDS, PLATFORMS,
+    BANDS, bandEdges, ALT_ROCK_TARGET, GENRES, GENRE_GROUPS, isGenre, genre, genreTarget, TOLERANCE, ZONES, zoneFor, SOLO_BANDS, SOLO_RUNS, soloRuns, PLATFORMS,
     kWeighting, lufsFromPower, gatedLoudness, loudnessRange, db,
     FINE_F, DETAILS, fineDensity, displayBands, interpLog,
   };

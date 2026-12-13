@@ -63,8 +63,14 @@ public:
     // monitoring
     std::atomic<bool> monitorRef { false };
     std::atomic<int> listen { 0 }; // 0 stereo, 1 mono, 2 side
-    /** Band solo on the output only (Hz); hi <= lo means off. */
-    std::atomic<float> soloLo { 0 }, soloHi { 0 };
+    /** Band solo on the output only (Hz): up to SoloBands::R ranges; hi <= lo means that one is off. */
+    std::atomic<float> soloLo[jambi::SoloBands::R] {}, soloHi[jambi::SoloBands::R] {};
+    bool soloActive() const noexcept { for (int r = 0; r < jambi::SoloBands::R; ++r) if (soloHi[r].load() > soloLo[r].load()) return true; return false; }
+    void setSoloBlock (jambi::SoloBands& s);
+    /** Band match preview on the output only: a gain per 1/3-octave band (J.BANDS), Q and a
+        level correction, from J.matchEq() in the page. All zero = off. */
+    std::atomic<float> matchGain[jambi::MatchEq::N] {}, matchQ { 4.318f }, matchLevel { 0 };
+    std::atomic<bool> matchOn { false };
 
     // standalone: analyse what an output device plays (loopback) instead of the audio input
     /** id "" = the audio input. Returns an error message, or empty on success. */
@@ -143,7 +149,9 @@ private:
     void drainCapture();
 
     // band solo filters (output only), ramped in/out over ~10 ms
-    jambi::SoloFilter solo, soloExt; // device path / loopback path
+    jambi::SoloBands solo, soloExt;  // device path / loopback path
+    jambi::MatchEq match, matchExt;  // band match preview, same two paths
+    void setMatchBlock (jambi::MatchEq& m, int n);
     std::mutex routeMutex;
 
     // monitor source: measurement + capture run either in processBlock or on the loopback thread

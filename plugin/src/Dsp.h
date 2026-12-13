@@ -89,6 +89,130 @@ struct SoloFilter
     }
 };
 
+// Several solo ranges at once (J.soloRuns: neighbouring bands already merged), each its own
+// HP+HP+LP+LP, summed, faded in/out over ~10 ms. One range = exactly SoloFilter.
+struct SoloBands
+{
+    static constexpr int R = 4;
+    Biquad hp[R][2][2], lp[R][2][2];
+    float lo[R] {}, hi[R] {};
+    bool on[R] {};
+    double mix = 0, target = 0, step = 0.002;
+
+    void prepare (double fs) { reset(); step = 1.0 / (0.01 * fs); for (int r = 0; r < R; ++r) { lo[r] = hi[r] = -1; on[r] = false; } }
+    void resetRun (int r) noexcept { for (auto& c : hp[r]) for (auto& f : c) f.reset(); for (auto& c : lp[r]) for (auto& f : c) f.reset(); }
+    void reset() noexcept { for (int r = 0; r < R; ++r) resetRun (r); mix = 0; }
+    /** Once per block: newHi <= newLo means that run is off; all off = solo off (fades out on the last ranges). */
+    void set (const float* newLo, const float* newHi, double fs)
+    {
+        bool any = false;
+        for (int r = 0; r < R; ++r) any = any || (newHi[r] > newLo[r] && newLo[r] >= 0);
+        target = any ? 1.0 : 0.0;
+        if (! any) { if (mix <= 0) for (int r = 0; r < R; ++r) on[r] = false; return; }
+        for (int r = 0; r < R; ++r)
+        {
+            const bool o = newHi[r] > newLo[r] && newLo[r] >= 0;
+            if (o && (newLo[r] != lo[r] || newHi[r] != hi[r]))
+            {
+                for (int c = 0; c < 2; ++c)
+                    for (int k = 0; k < 2; ++k) { butterworth (hp[r][c][k], fs, newLo[r], true); butterworth (lp[r][c][k], fs, newHi[r], false); }
+                lo[r] = newLo[r]; hi[r] = newHi[r];
+            }
+            if (o && ! on[r]) resetRun (r);
+            on[r] = o;
+        }
+    }
+    inline void process (double& l, double& r) noexcept
+    {
+        if (mix != target) mix = target > mix ? std::min (1.0, mix + step) : std::max (0.0, mix - step);
+        if (mix <= 0) return;
+        double fl = 0, fr = 0;
+        for (int k = 0; k < R; ++k)
+        {
+            if (! on[k]) continue;
+            fl += lp[k][0][1].process (lp[k][0][0].process (hp[k][0][1].process (hp[k][0][0].process (l))));
+            fr += lp[k][1][1].process (lp[k][1][0].process (hp[k][1][1].process (hp[k][1][0].process (r))));
+        }
+        l = l * (1 - mix) + fl * mix;
+        r = r * (1 - mix) + fr * mix;
+    }
+};
+
+//============================================================================== band match preview
+// One RBJ peaking bell per 1/3-octave band (the site's J.BANDS), gains from J.matchEq() in
+// live.js, so the plugin plays exactly the filters the website does (Web Audio 'peaking'
+// BiquadFilterNode = the same cookbook filter). Gains glide (~40 dB/s) so updates don't click;
+// a bell at 0 dB is skipped but keeps its state in step, so it can come back without a jump.
+struct MatchEq
+{
+    static constexpr int N = 30;
+    static constexpr double freqs[N] = { 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800,
+                                         1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000 };
+    Biquad f[2][N];
+    double g[N] {}, tg[N] {}, q[N] {}, qd = 4.318;
+    double lvl = 1, tlvl = 1, fs = 48000, lvlStep = 0.0005;
+
+    void prepare (double rate)
+    {
+        fs = rate;
+        lvlStep = 1.0 / (0.05 * rate);
+        for (int i = 0; i < N; ++i) { g[i] = tg[i] = 0; q[i] = qd; design (i); }
+        lvl = tlvl = 1;
+        for (auto& c : f) for (auto& b : c) b.reset();
+    }
+    /** Once per block, before process(): target gains (dB, J.BANDS order), Q and level (dB). */
+    void set (const float* gains, float newQ, float levelDb, int blockLen)
+    {
+        const double maxStep = 40.0 * blockLen / fs;   // dB this block
+        for (int i = 0; i < N; ++i)
+        {
+            tg[i] = juce::jlimit (-12.0, 12.0, (double) gains[i]);
+            const double nq = newQ > 0.1f ? (double) newQ : qd;
+            if (g[i] != tg[i] || q[i] != nq)
+            {
+                g[i] = tg[i] > g[i] ? std::min (tg[i], g[i] + maxStep) : std::max (tg[i], g[i] - maxStep);
+                q[i] = nq;
+                design (i);
+            }
+        }
+        tlvl = std::pow (10.0, juce::jlimit (-12.0f, 12.0f, levelDb) / 20.0);
+    }
+    void design (int i)
+    {
+        const double A = std::pow (10.0, g[i] / 40), w0 = 2 * juce::MathConstants<double>::pi * std::min (freqs[i], fs * 0.49) / fs;
+        const double al = std::sin (w0) / (2 * q[i]), c = std::cos (w0), a0 = 1 + al / A;
+        for (auto& ch : f)
+        {
+            auto& b = ch[i];
+            b.b0 = (1 + al * A) / a0; b.b1 = -2 * c / a0; b.b2 = (1 - al * A) / a0;
+            b.a1 = -2 * c / a0; b.a2 = (1 - al / A) / a0;
+        }
+    }
+    bool active() const noexcept
+    {
+        if (lvl != 1 || tlvl != 1) return true;
+        for (int i = 0; i < N; ++i) if (g[i] != 0) return true;
+        return false;
+    }
+    inline void process (double& l, double& r) noexcept
+    {
+        for (int i = 0; i < N; ++i)
+        {
+            if (g[i] == 0)
+            {
+                // identity: keep the state as if it had run, so switching it on doesn't jump
+                auto& L = f[0][i]; L.x2 = L.x1; L.x1 = l; L.y2 = L.y1; L.y1 = l;
+                auto& R = f[1][i]; R.x2 = R.x1; R.x1 = r; R.y2 = R.y1; R.y1 = r;
+                continue;
+            }
+            l = f[0][i].process (l);
+            r = f[1][i].process (r);
+        }
+        if (lvl != tlvl) lvl = tlvl > lvl ? std::min (tlvl, lvl + lvlStep) : std::max (tlvl, lvl - lvlStep);
+        l *= lvl; r *= lvl;
+    }
+};
+
 //============================================================================== true peak
 // 4x oversampling polyphase FIR (64 taps, Kaiser beta 7), identical to the worker's filter.
 struct TruePeak

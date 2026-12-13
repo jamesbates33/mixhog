@@ -94,6 +94,7 @@ void JambiProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         if (! external.load()) prepareMeasure (sampleRate);
     }
     solo.prepare (sampleRate);
+    match.prepare (sampleRate);
     refCap = std::max (samplesPerBlock, 512);
     refL.allocate ((size_t) refCap, true);
     refR.allocate ((size_t) refCap, true);
@@ -209,7 +210,9 @@ void JambiProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 
     // ---- band solo settings (output only)
     const double sr = rate.load();
-    solo.set (soloLo.load(), soloHi.load(), sr);
+    setSoloBlock (solo);
+    setMatchBlock (match, n);
+    const bool matching = match.active();
 
     // ---- A/B: crossfade the mix with the reference (~10 ms)
     const bool wantRef = monitorRef.load() && ref.getState() == jambi::Reference::State::ready;
@@ -242,7 +245,8 @@ void JambiProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
             if (lis == 1) ol = orr = 0.5 * (l + r);
             else if (lis == 2) { ol = 0.5 * (l - r); orr = -ol; }
 
-            // ---- band solo (what comes out only)
+            // ---- band match preview, then band solo (what comes out only)
+            if (matching) match.process (ol, orr);
             solo.process (ol, orr);
             L[k] = (float) ol;
             if (nch > 1) R[k] = (float) orr;
@@ -267,7 +271,9 @@ void JambiProcessor::feedExternal (const float* L, const float* R, float* outL, 
     // routed (Linux): what you hear, with listen mode and band solo, like processBlock
     if (outL != nullptr)
     {
-        soloExt.set (soloLo.load(), soloHi.load(), rate.load());
+        setSoloBlock (soloExt);
+        setMatchBlock (matchExt, n);
+        const bool matching = matchExt.active();
         const int lis = listen.load();
         for (int i = 0; i < n; ++i)
         {
@@ -275,6 +281,7 @@ void JambiProcessor::feedExternal (const float* L, const float* R, float* outL, 
             double ol = l, orr = r;
             if (lis == 1) ol = orr = 0.5 * (l + r);
             else if (lis == 2) { ol = 0.5 * (l - r); orr = -ol; }
+            if (matching) matchExt.process (ol, orr);
             soloExt.process (ol, orr);
             outL[i] = (float) ol;
             outR[i] = (float) orr;
@@ -282,11 +289,26 @@ void JambiProcessor::feedExternal (const float* L, const float* R, float* outL, 
     }
 }
 
+void JambiProcessor::setSoloBlock (jambi::SoloBands& s)
+{
+    float lo[jambi::SoloBands::R], hi[jambi::SoloBands::R];
+    for (int r = 0; r < jambi::SoloBands::R; ++r) { lo[r] = soloLo[r].load(); hi[r] = soloHi[r].load(); }
+    s.set (lo, hi, rate.load());
+}
+
+void JambiProcessor::setMatchBlock (jambi::MatchEq& m, int n)
+{
+    float gains[jambi::MatchEq::N];
+    const bool on = matchOn.load();
+    for (int i = 0; i < jambi::MatchEq::N; ++i) gains[i] = on ? matchGain[i].load() : 0.0f;
+    m.set (gains, matchQ.load(), on ? matchLevel.load() : 0.0f, n);
+}
+
 juce::String JambiProcessor::updateRouting()
 {
     const std::lock_guard<std::mutex> g (routeMutex);
     const bool want = external.load() && jambi::Loopback::canRoute()
-                      && (soloHi.load() > soloLo.load() || listen.load() != 0);
+                      && (soloActive() || listen.load() != 0 || matchOn.load());
     if (want == loopback.isRouting()) return {};
     juce::String error;
     loopback.setRouting (want, error);
@@ -316,6 +338,7 @@ juce::String JambiProcessor::setMonitorSource (const juce::String& id)
                 const juce::SpinLock::ScopedLockType l (measLock);
                 prepareMeasure (loopback.getRate());
                 soloExt.prepare (loopback.getRate());
+                matchExt.prepare (loopback.getRate());
                 external = true;
             }
             captureClear();
