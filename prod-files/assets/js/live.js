@@ -73,6 +73,69 @@
     const sgn = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1);
     return m.bands.map((b) => `${hz(b.f)} ${sgn(b.delta)}`).join(' · ') + ` dB (level ${sgn(m.comp)} dB)`;
   };
+  // the match as one EQ curve (what the preview filters do together, level change left out):
+  // a header line, then a canvas the width of the card. Boosts pink like the matched line, cuts blue.
+  J.renderMatch = function (el, m, o) {
+    if (!m) { el.innerHTML = ''; return; }
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const sgn = (v) => (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + Math.abs(v).toFixed(1);
+    const hz = (f) => (f >= 1000 ? +(f / 1000).toFixed(f >= 10000 ? 0 : 1) + 'k' : Math.round(f) + '');
+    el.innerHTML = `<div class="mb-head"><b>${esc(o.name)}</b> → ${esc(o.target)}`
+      + `<span class="mb-meta">level ${sgn(m.comp)} dB · ${esc(o.source)}</span></div><canvas class="mb-curve"></canvas>`;
+    const cv = el.querySelector('canvas'), dpr = window.devicePixelRatio || 1;
+    const W = cv.clientWidth || 600, H = cv.clientHeight || 72;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext('2d'); g.scale(dpr, dpr);
+    const F0 = 20, F1 = 20000, N = Math.max(120, Math.round(W / 2));
+    const fs = [], db = [];
+    for (let i = 0; i <= N; i++) {
+      const f = F0 * Math.pow(F1 / F0, i / N);
+      fs.push(f); db.push(m.filters.reduce((a, x) => a + peakDb(f, x.f, x.q, x.g), 0));
+    }
+    // smooth over 1/3 octave so it reads as an EQ shape, not the ripple between the bells
+    const span = Math.max(1, Math.round(N / Math.log2(F1 / F0) / 6)), raw = db.slice();
+    for (let i = 0; i <= N; i++) { let a = 0, n = 0; for (let j = Math.max(0, i - span); j <= Math.min(N, i + span); j++) { a += raw[j]; n++; } db[i] = a / n; }
+    // rows: boost labels (14 px), the curve, cut labels (14 px), frequency labels (14 px)
+    const top = Math.max(3, ...db.map(Math.abs)) * 1.1;
+    const padB = 14, lab = 14, mid = (H - padB) / 2, half = mid - lab;
+    const X = (f) => Math.log(f / F0) / Math.log(F1 / F0) * W;
+    const Y = (d) => mid - d / top * half;
+    // grid + frequency labels
+    g.font = '10px ui-monospace, monospace'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) {
+      const x = X(f); g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(Math.round(x), 0, 1, H - padB);
+      g.fillStyle = 'rgba(160,175,175,0.6)'; g.fillText(hz(f), x, H - 2);
+    }
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(0, Math.round(mid), W, 1);
+    // fills above / below zero, then the line
+    const path = () => { g.beginPath(); g.moveTo(0, mid); fs.forEach((f, i) => g.lineTo(X(f), Y(db[i]))); g.lineTo(W, mid); g.closePath(); };
+    g.save(); g.beginPath(); g.rect(0, 0, W, mid); g.clip(); path(); g.fillStyle = 'rgba(244,114,182,0.28)'; g.fill(); g.restore();
+    g.save(); g.beginPath(); g.rect(0, mid, W, H); g.clip(); path(); g.fillStyle = 'rgba(125,211,252,0.25)'; g.fill(); g.restore();
+    g.beginPath(); fs.forEach((f, i) => (i ? g.lineTo(X(f), Y(db[i])) : g.moveTo(X(f), Y(db[i]))));
+    g.lineJoin = 'round'; g.lineWidth = 2; g.strokeStyle = '#f472b6'; g.stroke();
+    // label the biggest move of each hill / dip (at most 5)
+    const peaks = []; let st = 0;
+    for (let i = 1; i <= N + 1; i++) {
+      if (i > N || Math.sign(db[i]) !== Math.sign(db[st]) || Math.abs(db[i]) < 0.3) {
+        let k = st; for (let j = st; j < i && j <= N; j++) if (Math.abs(db[j]) > Math.abs(db[k])) k = j;
+        if (Math.abs(db[k]) >= 0.5) peaks.push(k);
+        st = i;
+      }
+    }
+    peaks.sort((a, b) => Math.abs(db[b]) - Math.abs(db[a])).slice(0, 5).forEach((k) => {
+      const up = db[k] > 0, x = Math.min(W - 44, Math.max(44, X(fs[k])));
+      const y = up ? 11 : H - padB - 3;
+      g.fillStyle = up ? 'rgba(244,114,182,0.5)' : 'rgba(125,211,252,0.5)'; g.fillRect(Math.round(X(fs[k])), up ? 14 : Y(db[k]), 1, up ? Y(db[k]) - 14 : H - padB - 14 - Y(db[k]));
+      const t = `${sgn(db[k])} dB @ ${hz(fs[k])}`;
+      g.lineWidth = 3; g.strokeStyle = 'rgba(12,16,17,0.9)'; g.strokeText(t, x, y);
+      g.fillStyle = up ? '#f9a8d4' : '#bae6fd'; g.fillText(t, x, y);
+    });
+    // hover: the value under the mouse
+    cv.onmousemove = (e) => {
+      const r = cv.getBoundingClientRect(), f = F0 * Math.pow(F1 / F0, (e.clientX - r.left) / r.width);
+      cv.title = `${hz(f)}Hz: ${sgn(m.filters.reduce((a, x) => a + peakDb(f, x.f, x.q, x.g), 0))} dB`;
+    };
+  };
 
   J.makeLive = function (ctx) {
     const R = ctx.R;

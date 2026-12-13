@@ -119,7 +119,7 @@ header('Cache-Control: no-cache');
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0e0f'/%3E%3Cg fill='%232dd4bf'%3E%3Crect x='6' y='14' width='4' height='12' rx='1'/%3E%3Crect x='14' y='6' width='4' height='20' rx='1'/%3E%3Crect x='22' y='10' width='4' height='16' rx='1'/%3E%3C/g%3E%3C/svg%3E">
 <?php endif; ?>
   <link rel="stylesheet" href="assets/css/fonts.css?v=37">
-  <link rel="stylesheet" href="assets/css/app.css?v=50">
+  <link rel="stylesheet" href="assets/css/app.css?v=52">
 </head>
 <body data-site="<?= $e($site) ?>" data-view="<?= $e($view) ?>" data-app-url="<?= $e($appUrl) ?>" data-contact="<?= $e($cfg['contact_email'] ?? 'mail@mixhog.app') ?>" data-turnstile="<?= $e($cfg['turnstile_site_key'] ?? '') ?>">
 
@@ -497,7 +497,7 @@ header('Cache-Control: no-cache');
             <div class="ctl-label">Match band to target <button class="help-btn" data-help="match" aria-label="Help">?</button></div>
             <div class="seg" id="match-band"><button data-v="" class="on">Off</button></div>
           </div>
-          <p class="hint match-hint" id="match-hint" hidden></p>
+          <div class="hint match-hint" id="match-hint" hidden></div>
         </div>
         <div class="row" style="margin-top:16px;align-items:center">
           <div class="grow">
@@ -936,9 +936,9 @@ header('Cache-Control: no-cache');
 
 <script src="assets/js/bands.js?v=39"></script>
 <script src="assets/js/report.js?v=38"></script>
-<script src="assets/js/live.js?v=41"></script>
+<script src="assets/js/live.js?v=43"></script>
 <script src="assets/js/local-store.js?v=40"></script>
-<script src="assets/js/app.js?v=46"></script>
+<script src="assets/js/app.js?v=48"></script>
 <script src="assets/js/help.js?v=41"></script>
 <script src="assets/js/compare.js?v=38"></script>
 <script src="assets/js/album.js?v=39"></script>

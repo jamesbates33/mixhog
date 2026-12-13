@@ -178,7 +178,12 @@ label.field .text-in { margin-top: 5px; font-size: 14px; color: var(--text); }
 .album-target-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--faint); text-transform: none; letter-spacing: 0; font-weight: 400; }
 .album-target-pick[hidden] { display: none; }
 .album-target-pick select { width: auto; padding: 4px 8px; font-size: 13px; }
-#match-hint { font-family: var(--mono, ui-monospace, monospace); }
+#match-hint[hidden] { display: none; }
+/* match readout: header line, then the matching EQ curve (live.js J.renderMatch) */
+.mb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+.mb-head b { color: var(--text); font-weight: 600; }
+.mb-meta { color: var(--faint); font-size: 12px; }
+.mb-curve { display: block; width: 100%; height: 96px; background: rgba(255,255,255,.025); border-radius: 6px; cursor: crosshair; }
 select.text-in { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .ctl-label { font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
 

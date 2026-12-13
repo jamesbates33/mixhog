@@ -1241,7 +1241,7 @@
     const m = J.matchEq(meas, T, zone);
     engine.setMatch(m);
     const name = zone.length === J.ZONES.length ? 'Every band' : zone.map((id) => J.ZONES.find((z) => z.id === id).name).join(' + ');
-    hint.textContent = `${name} → ${T.label === 'reference' ? 'the reference' : T.label}: ${J.matchText(m)}. From ${full ? 'the full-track report' : 'what has played so far'}.`;
+    J.renderMatch(hint, m, { name, target: T.label === 'reference' ? 'the reference' : T.label, source: full ? 'from the full-track report' : 'from what has played so far' });
   }
   // Match band buttons: each band toggles, All picks every band, Off clears
   const matchSet = new Set();

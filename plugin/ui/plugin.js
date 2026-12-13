@@ -623,7 +623,7 @@
     call('setMatch', gains, m.filters[0].q, m.comp).then(routed);
     const name = zone.length === J.ZONES.length ? 'Every band' : zone.map((id) => J.ZONES.find((z) => z.id === id).name).join(' + ');
     hint.hidden = false;
-    hint.textContent = `${name} → ${T.label === 'reference' ? 'the reference' : T.label}: ${J.matchText(m)}. From what has played since the last reset.`;
+    J.renderMatch(hint, m, { name, target: T.label === 'reference' ? 'the reference' : T.label, source: 'from what has played since the last reset' });
   }
 
   // result of setSolo / setListen while monitoring an output (Linux routes the audio)
