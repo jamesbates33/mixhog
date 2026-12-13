@@ -52,7 +52,8 @@ body.playing .i-pause { display: block; }
 .now-time { color: var(--muted); font-size: 13px; }
 .wave { display: block; width: 100%; height: 56px; margin-top: 12px; cursor: pointer; touch-action: none; }
 .eq { display: block; width: 100%; height: 70px; margin-top: 8px; opacity: .9; }
-body:not(.started) .eq { display: none; }   /* nothing to show until something plays */
+body:not(.started) .eq, body.mobile .eq { display: none; }   /* nothing to show until something plays; phones: no EQ */
+.now-hint { color: var(--warn); font-size: 13px; }   /* nothing to show until something plays */
 
 /* ---- track list */
 .tracks { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(18, 26, 28, .6); overflow: hidden; }

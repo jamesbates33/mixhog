@@ -1,17 +1,26 @@
-/* jambi.co.uk album player: two audio "decks" (so the next track can start without a gap), a
-   waveform seek bar and a light real-time EQ. The album comes from the page (#album-data, built by
-   index.php from the synced album and the admin's display settings). */
+/* jambi.co.uk album player. The album comes from the page (#album-data, built by index.php from the
+   synced album and the admin's display settings).
+   Desktop: two audio "decks" (the next track starts without a gap) and a real-time EQ (Web Audio).
+   Phones: one plain audio element, no Web Audio. Mobile Chromium (Brave, Chrome on Android) only lets
+   an element start without a tap if it was first started by a tap, and won't preload one that wasn't,
+   so a second deck can't take over; and audio routed through Web Audio can stop when the screen locks.
+   One element that keeps the tap's permission plays an album through, screen off included. */
 (() => {
   'use strict';
   const A = JSON.parse(document.getElementById('album-data').textContent);
   const $ = (s) => document.querySelector(s);
   const tracks = A.tracks;
   const items = [...document.querySelectorAll('#tracks li')];
-  const decks = [new Audio(), new Audio()];
+  const MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const decks = MOBILE ? [new Audio()] : [new Audio(), new Audio()];
   decks.forEach((d) => { d.preload = 'metadata'; });
+  if (MOBILE) document.body.classList.add('mobile');
   let deck = 0, cur = -1, started = false;
+  // a tiny silent WAV: playing it during a tap "unlocks" the spare deck for later, tap-free starts
+  const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+  let spareUnlocked = MOBILE;
   const el = () => decks[deck];
-  const spare = () => decks[1 - deck];
+  const spare = () => decks[decks.length - 1 - deck];   // phones: the same element
 
   const fmt = (s) => {
     if (!isFinite(s) || s < 0) s = 0;
@@ -47,7 +56,30 @@
   async function play() {
     if (cur < 0) load(0, false);
     eq.ensure();
-    try { await el().play(); } catch (e) { /* the browser said no (autoplay) */ }
+    unlockSpare();
+    try {
+      await el().play();
+      hint('');
+    } catch (e) {
+      // NotAllowedError: the browser wants a tap first (autoplay rules). AbortError: a newer load won.
+      if (e.name !== 'AbortError') hint('Tap play to continue');
+      state();
+    }
+  }
+  // desktop: start the spare deck once during a tap, so the gapless hand-over may start it later
+  function unlockSpare() {
+    if (spareUnlocked) return;
+    spareUnlocked = true;
+    const s = spare();
+    if (s.getAttribute('src')) return;
+    s.muted = true;
+    s.src = SILENT;
+    s.play().then(() => { s.pause(); }).catch(() => { spareUnlocked = false; })
+      .finally(() => { s.muted = false; if (s.src === SILENT) s.removeAttribute('src'); });
+  }
+  function hint(text) {
+    const t = $('#now-hint');
+    if (t) { t.textContent = text; t.hidden = !text; }
   }
   const toggle = () => (el().paused ? play() : el().pause());
   const next = () => { if (cur < tracks.length - 1) load(cur + 1, true); };
@@ -61,29 +93,46 @@
     d.addEventListener('pause', () => { if (d === el()) state(); });
     d.addEventListener('ended', () => {
       if (d !== el()) return;                     // a deck that already handed over (gapless)
-      if (cur < tracks.length - 1) load(cur + 1, true); else { state(); }
+      if (cur >= tracks.length - 1) { state(); return; }
+      // the hand-over didn't happen (background tab, not loaded in time): use the preloaded spare
+      // if it's ready, else load the next track into this deck, which keeps its tap permission
+      const s = spare(), nt = tracks[cur + 1];
+      if (s !== d && s._next === nt.url && s.readyState >= 2) handOver(); else load(cur + 1, true);
     });
     d.addEventListener('loadedmetadata', () => { if (d === el()) tick(); });
+    // drives the gapless timing too when the animation loop is paused (background tab)
+    d.addEventListener('timeupdate', () => { if (d === el() && document.hidden) { tick(); gapless(); } });
   });
 
   // Gapless: preload the next track on the spare deck and start it right as this one ends.
   function gapless() {
-    if (!A.gapless) return;
+    if (!A.gapless || decks.length < 2) return;
     const d = el(), nt = tracks[cur + 1];
     if (!nt || d.paused || !isFinite(d.duration)) return;
     const left = d.duration - d.currentTime, s = spare();
     if (left < 20 && s._next !== nt.url) {
       s.preload = 'auto'; s.src = nt.url; s.load(); s._next = nt.url;
     }
-    if (left <= 0.035 && s._next === nt.url && s.readyState >= 3) {
-      s.currentTime = 0;
-      s.play().catch(() => {});
+    if (left <= 0.035 && s._next === nt.url && s.readyState >= 3) handOver();
+  }
+  // start the preloaded spare deck and make it current, only once it has really started
+  function handOver() {
+    const s = spare(), old = el(), next = cur + 1;
+    if (s._handing) return;
+    s._handing = true;
+    s.currentTime = 0;
+    s.play().then(() => {
       s._next = null;
-      deck = 1 - deck;                            // the old deck plays out its last few ms on its own
-      cur += 1;
+      deck = decks.indexOf(s);                    // the old deck plays out its last few ms on its own
+      cur = next;
       changed();
       state();
-    }
+      hint('');
+    }).catch(() => {
+      // the browser refused (no tap permission): carry on with the old deck instead
+      s._next = null;
+      if (old.ended || old.paused) load(next, true);
+    }).finally(() => { s._handing = false; });
   }
 
   function state() {
@@ -149,12 +198,12 @@
     }
   }
   function seekAt(x) {
+    if (spare() !== el()) { spare()._next = null; }
     const r = wave.getBoundingClientRect();
     if (cur < 0) load(0, false);
     const d = el(), dur = isFinite(d.duration) ? d.duration : tracks[cur].duration;
     if (!dur) return;
     d.currentTime = Math.min(dur - 0.05, Math.max(0, ((x - r.left) / r.width) * dur));
-    spare()._next = null;
     tick();
   }
   let dragging = false;
@@ -169,8 +218,9 @@
     let ctx = null, an = null, buf = null, bands = null;
     const level = new Float32Array(31).fill(0), peak = new Float32Array(31).fill(0);
     function ensure() {
-      if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
-      const AC = window.AudioContext || window.webkitAudioContext;
+      if (MOBILE) return;                         // phones: plain playback, no Web Audio (see the top)
+      if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
+      const AC = window.AudioContext || window['webkitAudioContext'];
       if (!AC) return;
       ctx = new AC();
       an = ctx.createAnalyser();
@@ -213,13 +263,14 @@
         if (peak[i] > 0.02) g.fillRect(i * bw + 1, h - peak[i] * (h - 3) - 2, bw - 2, 2);
       }
     }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); });
     return { ensure, draw };
   })();
 
   // ---------------------------------------------------------------- animation loop
   (function frame() {
     if (!el().paused) { tick(); gapless(); }
-    eq.draw();
+    if (!MOBILE) eq.draw();
     requestAnimationFrame(frame);
   })();
   changed();

@@ -2,7 +2,7 @@
 // jambi.co.uk: the album player. The album is copied from MixHog by the Sync button in admin.php;
 // what listeners see (note, bounce numbers, downloads, gapless, hidden tracks) is set there too.
 require __DIR__ . '/album-lib.php';
-$v = 1; // bump when album-assets change (Cloudflare caches them)
+$v = 3; // bump when album-assets change (Cloudflare caches them)
 $a = public_album();
 $host = preg_replace('/[^a-z0-9.:-]/i', '', (string)($_SERVER['HTTP_HOST'] ?? 'jambi.co.uk'));
 $base = (is_https() ? 'https' : 'http') . '://' . $host . '/';
@@ -53,7 +53,7 @@ $meta = $a ? count($a['tracks']) . ' track' . (count($a['tracks']) === 1 ? '' : 
       <button class="ctl" id="prev" type="button" aria-label="Previous track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5v14L9 12z"/></svg></button>
       <button class="ctl big" id="toggle" type="button" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
       <button class="ctl" id="next" type="button" aria-label="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5v14l11-7z"/></svg></button>
-      <div class="now-text"><div class="now-title" id="now-title">&nbsp;</div><div class="now-time mono" id="now-time">0:00 / 0:00</div></div>
+      <div class="now-text"><div class="now-title" id="now-title">&nbsp;</div><div class="now-time mono" id="now-time">0:00 / 0:00</div><div class="now-hint" id="now-hint" hidden></div></div>
     </div>
     <canvas class="wave" id="wave" height="56" aria-label="Seek"></canvas>
     <canvas class="eq" id="eq" height="70" aria-hidden="true"></canvas>
