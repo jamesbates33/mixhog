@@ -1678,6 +1678,8 @@
       : (pid || state.local || (s && s.user)) ? 'player' : 'landing';
     state.view = view;
     document.body.dataset.view = view;
+    // index.php serves the player hidden, so visitors and crawlers see only the landing page
+    if (view === 'player') ['.album-head', '.player', '.tracklist'].forEach((sel) => { $(sel).hidden = false; });
     document.dispatchEvent(new CustomEvent('jambi:view', { detail: { view, site, project: pid } }));
     if (view === 'player') {
       try {

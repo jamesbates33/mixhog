@@ -38,10 +38,13 @@
       nav.hidden = !!(ev.detail && (ev.detail.user || ev.detail.local));
       if (!nav.hidden) $('#login-open').hidden = true; // the header has Log in
     }, { once: true });
+    // index.php serves the landing visible to visitors without a login cookie; any other view hides it
+    const LANDING = ['#landing', '#lp-free', '#lp-how', '#features', '#lp-get', '#lp-faq', '#lp-community'];
+    if (view !== 'landing') LANDING.forEach((id) => { $(id).hidden = true; });
     if (view === 'landing') {
       // been here before and made a local project: the main button goes back to it
       try { if (localStorage.getItem('mixhog-local')) $('#start-local').textContent = 'Open my projects'; } catch (err) { /* private window */ }
-      ['#landing', '#lp-free', '#lp-how', '#features', '#lp-get', '#lp-faq', '#lp-community'].forEach((id) => { $(id).hidden = false; });
+      LANDING.forEach((id) => { $(id).hidden = false; });
       wireShots(); fillDownload();
     }
     // a published project's page: a way to report it (Online Safety Act / copyright takedown: see legal.php?p=terms)

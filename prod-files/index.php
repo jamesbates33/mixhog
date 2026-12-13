@@ -46,9 +46,10 @@ try {
 }
 $host = preg_replace('/[^A-Za-z0-9.\-:]/', '', $_SERVER['HTTP_HOST'] ?? 'mixhog.app');
 $base = 'https://' . $host . '/';
-if ($site === 'app' && !$meta['found']) {
-    $title = $appName . ' (beta)';
-    $desc = 'MixHog, a mix and master analyzer: live EQ against genre targets, loudness, full-track reports, reference A/B and album consistency, plus a free mix bus plugin. Private beta.';
+$landing = $site === 'app' && !$meta['found'];   // the app's own page (landing / tools), not a project page
+if ($landing) {
+    $title = 'MixHog: free, open-source mix and master analyzer';
+    $desc = 'Free, open-source mix and master analyzer: live EQ against genre targets, LUFS loudness, plain-English reports, reference A/B, album consistency and a free VST3 plugin for Windows and Linux.';
     $meta['cover'] = null;
 } else {
     $title = ($meta['artist'] !== '' ? $meta['artist'] . ' - ' : '') . $meta['album'];
@@ -66,25 +67,54 @@ header('Cache-Control: no-cache');
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<?php
+  // link previews (Discord, Reddit, iMessage…) and search: the app's own card, or a project page's cover
+  $siteBase = $site === 'app' ? $appUrl . '/' : $base;
+  $canonical = $site === 'app' ? ($projectId > 0 && $meta['found'] ? $appUrl . '/?project=' . $projectId : $appUrl . '/') : $base;
+  $ogImage = $meta['cover'] ? $siteBase . $meta['cover'] : $appUrl . '/assets/img/og/mixhog-og.png?v=1';
+  $ogAlt = $meta['cover'] ? $title . ' cover' : 'MixHog: free, open-source mix and master analyzer. Web app and VST3 plugin for Windows and Linux.';
+?>
   <title><?= $e($title) ?></title>
   <meta name="description" content="<?= $e($desc) ?>">
+  <link rel="canonical" href="<?= $e($canonical) ?>">
   <meta name="theme-color" content="#0a0e0f">
-  <meta property="og:type" content="<?= $site === 'app' && !$meta['found'] ? 'website' : 'music.album' ?>">
+  <meta property="og:site_name" content="<?= $site === 'app' ? 'MixHog' : $e($meta['artist'] ?: 'Jambi') ?>">
+  <meta property="og:type" content="<?= $landing ? 'website' : 'music.album' ?>">
   <meta property="og:title" content="<?= $e($title) ?>">
   <meta property="og:description" content="<?= $e($desc) ?>">
-  <meta property="og:url" content="<?= $e($base) ?>">
-<?php if ($meta['cover']): ?>
-  <meta property="og:image" content="<?= $e($base . $meta['cover']) ?>">
+  <meta property="og:url" content="<?= $e($canonical) ?>">
+  <meta property="og:image" content="<?= $e($ogImage) ?>">
+<?php if (!$meta['cover']): ?>
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+<?php endif; ?>
+  <meta property="og:image:alt" content="<?= $e($ogAlt) ?>">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="<?= $e($title) ?>">
+  <meta name="twitter:description" content="<?= $e($desc) ?>">
+  <meta name="twitter:image" content="<?= $e($ogImage) ?>">
+<?php if ($landing): ?>
+  <script type="application/ld+json"><?= json_encode([
+      '@context' => 'https://schema.org',
+      '@type' => 'SoftwareApplication',
+      'name' => 'MixHog',
+      'url' => $appUrl . '/',
+      'description' => $desc,
+      'image' => $appUrl . '/assets/img/og/mixhog-og.png',
+      'applicationCategory' => 'MultimediaApplication',
+      'applicationSubCategory' => 'Audio analysis',
+      'operatingSystem' => 'Web browser (Chrome, Edge, Firefox), Windows, Linux',
+      'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'GBP'],
+      'isAccessibleForFree' => true,
+      'license' => 'https://www.gnu.org/licenses/agpl-3.0.html',
+      'sameAs' => ['https://github.com/jamesbates33/mixhog', 'https://discord.gg/X7Xr9yFtqZ'],
+  ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
 <?php endif; ?>
 <?php if ($site === 'app'): ?>
   <link rel="icon" href="assets/img/brand/mixhog-icon.svg?v=1" type="image/svg+xml">
   <link rel="icon" href="assets/img/brand/favicon.ico?v=1" sizes="48x48">
   <link rel="apple-touch-icon" href="assets/img/brand/mixhog-icon-180.png?v=1">
-<?php if (!$meta['cover']): ?>
-  <meta property="og:image" content="<?= $e($base) ?>assets/img/brand/mixhog-icon-512.png?v=1">
-  <meta name="twitter:card" content="summary">
-<?php endif; ?>
 <?php else: ?>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0e0f'/%3E%3Cg fill='%232dd4bf'%3E%3Crect x='6' y='14' width='4' height='12' rx='1'/%3E%3Crect x='14' y='6' width='4' height='20' rx='1'/%3E%3Crect x='22' y='10' width='4' height='16' rx='1'/%3E%3C/g%3E%3C/svg%3E">
 <?php endif; ?>
@@ -113,7 +143,7 @@ header('Cache-Control: no-cache');
 
 <main class="wrap">
   <!-- the app for visitors (site.js) -->
-  <section class="landing" id="landing" hidden>
+  <section class="landing" id="landing"<?= $view === 'landing' ? '' : ' hidden' ?>>
     <img class="landing-logo" src="assets/img/brand/mixhog-icon.svg?v=1" alt="" width="132" height="132">
     <p class="artist">Free · Beta</p>
     <h1><?= $e($appName) ?></h1>
@@ -129,7 +159,7 @@ header('Cache-Control: no-cache');
   </section>
 
   <!-- landing: free and private, how it works, the downloads, Discord and tips (site.js shows these with #features) -->
-  <section class="lp-section lp-free" id="lp-free" aria-labelledby="free-title" hidden>
+  <section class="lp-section lp-free" id="lp-free" aria-labelledby="free-title"<?= $view === 'landing' ? '' : ' hidden' ?>>
     <h2 class="lp-title" id="free-title">Free, open source, no catch</h2>
     <p class="lp-lead">I made MixHog to mix my own album, and it helped so much that I wanted to share it. Every feature is free: no trial, no ads, no locked features and nothing to upgrade to.</p>
     <div class="lp-cols">
@@ -155,7 +185,7 @@ header('Cache-Control: no-cache');
     </div>
   </section>
 
-  <section class="lp-section lp-how" id="lp-how" aria-labelledby="how-title" hidden>
+  <section class="lp-section lp-how" id="lp-how" aria-labelledby="how-title"<?= $view === 'landing' ? '' : ' hidden' ?>>
     <h2 class="lp-title" id="how-title">How it works</h2>
     <ol class="lp-steps">
       <li><b>Start a project</b><span>Open the app and name your album, EP or single. It's kept in this browser, so keep your bounces too.</span></li>
@@ -166,7 +196,7 @@ header('Cache-Control: no-cache');
   </section>
 
   <!-- landing page: what the web app, plugin and standalone do (site.js shows it; screenshots in assets/img/features) -->
-  <section class="features" id="features" aria-labelledby="features-title" hidden>
+  <section class="features" id="features" aria-labelledby="features-title"<?= $view === 'landing' ? '' : ' hidden' ?>>
     <div class="features-intro">
       <h2 class="features-title" id="features-title">What's inside</h2>
       <p class="features-lead">One way of measuring, in three places: the web app for your bounces, a plugin on your master bus, and a standalone app for anything your computer plays. All screenshots are of the same desert rock mix.</p>
@@ -314,7 +344,7 @@ header('Cache-Control: no-cache');
     </div>
   </section>
 
-  <section class="lp-section lp-get" id="lp-get" aria-labelledby="get-title" hidden>
+  <section class="lp-section lp-get" id="lp-get" aria-labelledby="get-title"<?= $view === 'landing' ? '' : ' hidden' ?>>
     <h2 class="lp-title" id="get-title">Get the plugin</h2>
     <p class="lp-lead">VST3 plugin and standalone app in one installer. Free, no account or licence key.</p>
     <div class="lp-cols">
@@ -335,7 +365,7 @@ header('Cache-Control: no-cache');
   </section>
 
 
-  <section class="lp-section lp-faq" id="lp-faq" aria-labelledby="faq-title" hidden>
+  <section class="lp-section lp-faq" id="lp-faq" aria-labelledby="faq-title"<?= $view === 'landing' ? '' : ' hidden' ?>>
     <h2 class="lp-title" id="faq-title">Questions</h2>
     <div class="faq">
       <details><summary>Is it really free? What's the catch?</summary>
@@ -353,7 +383,7 @@ header('Cache-Control: no-cache');
     </div>
   </section>
 
-  <section class="lp-section lp-community" id="lp-community" aria-labelledby="community-title" hidden>
+  <section class="lp-section lp-community" id="lp-community" aria-labelledby="community-title"<?= $view === 'landing' ? '' : ' hidden' ?>>
     <div class="lp-card lp-discord">
       <div>
         <h2 class="lp-title" id="community-title">Join the Discord</h2>
@@ -377,14 +407,16 @@ header('Cache-Control: no-cache');
     <img id="shot-img" alt="">
   </dialog>
 
-  <header class="album-head">
+  <!-- the player: hidden until app.js switches to it (visitors and crawlers get only the landing page);
+       a project page's own title is filled in here so its first paint isn't empty -->
+  <header class="album-head" hidden>
     <img class="cover" id="cover" alt="" hidden>
-    <p class="artist" id="artist-name"><?= $e($meta['artist']) ?></p>
-    <h1 id="album-title"><?= $e($meta['album']) ?></h1>
+    <p class="artist" id="artist-name"><?= $view === 'player' ? $e($meta['artist']) : '' ?></p>
+    <h1 id="album-title"><?= $view === 'player' ? $e($meta['album']) : '' ?></h1>
     <p class="sub" id="album-sub">&nbsp;</p>
   </header>
 
-  <section class="card player" aria-label="Player">
+  <section class="card player" aria-label="Player" hidden>
     <div class="now">
       <div class="now-title" id="now-title">Pick a track</div>
       <div class="now-meta" id="now-meta"></div>
@@ -413,7 +445,7 @@ header('Cache-Control: no-cache');
     <div class="lyrics" id="lyrics" hidden></div>
   </section>
 
-  <section class="card tracklist" aria-label="Tracks">
+  <section class="card tracklist" aria-label="Tracks" hidden>
     <ol id="track-list"></ol>
     <!-- owners: collapse the list to the playing track, so the EQ sits next to the tools -->
     <button class="tl-toggle" id="tl-toggle" type="button" hidden></button>
@@ -898,14 +930,14 @@ header('Cache-Control: no-cache');
 <script src="assets/js/report.js?v=37"></script>
 <script src="assets/js/live.js?v=37"></script>
 <script src="assets/js/local-store.js?v=40"></script>
-<script src="assets/js/app.js?v=41"></script>
+<script src="assets/js/app.js?v=42"></script>
 <script src="assets/js/help.js?v=38"></script>
 <script src="assets/js/compare.js?v=37"></script>
 <script src="assets/js/album.js?v=37"></script>
 <script src="assets/js/plugin-link.js?v=37"></script>
 <script src="assets/js/accounts.js?v=42"></script>
 <script src="assets/js/projects.js?v=41"></script>
-<script src="assets/js/site.js?v=41"></script>
+<script src="assets/js/site.js?v=42"></script>
 <script src="assets/js/users.js?v=40"></script>
 <script src="assets/js/stats.js?v=37"></script>
 </body>
