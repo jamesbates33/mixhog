@@ -1,5 +1,5 @@
 <?php
-// The album site (jambi.co.uk, the album-site/ folder of the repo) copies the featured project from
+// The album site (jambi.co.uk, its own private repo jambi-album-site) copies the featured project from
 // here: its admin panel has a Sync button that fetches this manifest, then each new or changed file.
 //
 //   GET  + header X-MixHog-Album-Key              -> manifest of the featured project
